@@ -16,14 +16,17 @@ Karyawan / HR → Overtime Request   : window rencana (mulai–selesai) → appr
 Atasan / HR → SPL (bulk request)   : header bernomor + satu request approved per karyawan → issued / cancelled
 Attendance                         : clock in/out, mesin, koreksi → attendance_records
 Overtime processing                : fakta attendance + approval (request / kuota) + rule → overtime transaction + breakdown
-HR → Overtime Transactions         : review transaksi "needs review"
+HR → Daily Records                 : Evaluate (record + lembur), lihat hasil lembur per hari, review "needs review"
 Attendance summary (per periode)   : total menit per komponen OT → dikonsumsi Payroll
 ```
 
 Processing berjalan:
 - otomatis **harian** (job `attendance.overtime.process_daily`, 02:00 UTC, memproses 3 hari terakhir s.d. kemarin);
+- **setiap data harinya berubah**: clock-out, input manual HR, koreksi diterapkan (best-effort, setelah perubahannya tersimpan);
 - setelah request di-review atau di-cancel, dan setelah SPL diterbitkan atau dibatalkan (best-effort);
-- manual lewat tombol **Process Overtime** (rentang tanggal, maks. 62 hari).
+- lewat **Evaluate** di Daily Records (dan evaluasi periode oleh payroll): punch mesin → daily record → lembur, untuk cabang dan rentang yang sama. Hari yang gagal masuk `errors`; hari yang dilewati beserta alasannya ada di `overtime.messages`.
+
+Tenant tanpa benefit `attendance.overtime` tidak dihitung lemburnya (job harian mengikuti tenant yang memakai overtime rule).
 
 Processing **idempoten**: input yang sama tidak mengubah apa pun.
 
@@ -155,7 +158,7 @@ Aturan:
 - Status **diturunkan** dari request: `issued` selama ada request approved, `cancelled` bila tidak ada.
 - Membatalkan SPL (`attendance:approve`): hanya **sebelum jam mulai** request aktif paling awal, semua request ikut batal.
 - Membatalkan satu karyawan: `POST /attendance/overtime/{id}/cancel`, sebelum jam mulainya. Untuk request SPL butuh `attendance:approve`.
-- Karyawan **tidak bisa** membatalkan request SPL miliknya (`OVERTIME_REQUEST_NOT_CANCELLABLE`). Ia bebas merealisasi atau tidak: tanpa kehadiran lembur → `NOT_REALIZED`.
+- Karyawan **tidak bisa** membatalkan request SPL miliknya (`OVERTIME_REQUEST_NOT_CANCELLABLE`). Ia bebas merealisasi atau tidak: tanpa kehadiran lembur tidak ada transaksi.
 
 **Dokumen PDF** (hanya SPL, bukan request tunggal): `GET …/overtime-batches/{id}/pdf`. Isi: kop tenant/cabang, judul & nomor, tanggal lembur, uraian tugas, tabel karyawan (No, NIK, Nama, Jam, Durasi, Uraian Tugas, Paraf), blok tanda tangan Pemberi Perintah & Mengetahui HRD. SPL `cancelled` diberi watermark **DIBATALKAN**. Jam ditampilkan dalam zona waktu cabang (fallback tenant).
 
@@ -206,7 +209,7 @@ Day off (tanpa shift) dan hari libur (`holiday`, termasuk yang punya shift terja
 | Cuti | Perilaku lama (tanpa cek dokumen) |
 
 - Window dokumen **menggantikan** clock window shift. Clock out bebas setelah clock in.
-- Auto clock-out menutup sesi di **jam selesai dokumen**.
+- Auto clock-out menutup sesi di **jam selesai dokumen**. *Sweep auto clock-out saat ini dimatikan di backend*, jadi sesi yang lupa ditutup tetap `incomplete` sampai dikoreksi.
 - `GET /attendance/me/today` menambahkan `day_kind`, `overtime_required`, dan `overtime_access {source, label, start, end}` (`source` selalu `request`; `label` = nomor SPL bila request dari SPL). ESS menonaktifkan tombol Clock In bila `overtime_required` tanpa `overtime_access`.
 - **Mesin absensi dan input manual HR tidak diblokir.** Data mesin di hari libur tanpa dokumen tetap tercatat; lemburnya mengikuti `unauthorized_policy` (atau Auto quota bila day type punya).
 - Menit lembur tercatat juga di attendance record (`overtime_minutes`, lihat `03` §4).
@@ -218,7 +221,7 @@ Day off (tanpa shift) dan hari libur (`holiday`, termasuk yang punya shift terja
 | Kondisi | `realization_status` | Eligible default |
 |---|---|---|
 | Tanpa dokumen dan tanpa kuota, ada lembur | `UNAUTHORIZED` | 0 (needs_review: HR memilih 0…aktual) |
-| Approved, tidak ada lembur | `NOT_REALIZED` | 0 |
+| Approved, tidak ada lembur | tidak ada transaksi (`NOT_REALIZED` hanya pada data lama; di-*void* saat diproses ulang) | — |
 | Aktual < approved | `PARTIALLY_REALIZED` | aktual |
 | Aktual = approved | `AUTHORIZED` | aktual |
 | Aktual > approved | `EXCEEDS_APPROVAL` | approved (needs_review: HR memilih approved…aktual) |
@@ -242,6 +245,22 @@ Status: `pending_review`, `validated`, `void`.
 **Breakdown** menyimpan menit per komponen OT (snapshot tier dan multiplier), **tanpa** rate atau nominal. Menghitung nominal adalah tugas Payroll.
 
 ---
+
+### 6.1 Lembur di Daily Records
+
+Transaksi adalah mesin hitung dan sumber payroll; user melihat hasilnya di Daily Records. Transaksi regular hanya dibuat bila ada menit lembur, jadi selalu berasal dari satu daily record. Sebaliknya satu record punya 0 atau 1 transaksi regular aktif, ditambah adjustment bila ada.
+
+Field `overtime` di `GET /attendance/records`, `GET /attendance/me`, `GET /attendance/me/today`, dan response clock-out (`null` bila plan tanpa lembur), filter `overtime_status` di daftar record:
+
+| `status` | Arti |
+|---|---|
+| `none` | Tidak ada lembur |
+| `paid` / `partly_paid` / `not_paid` | Semua / sebagian / tidak ada menit yang dihitung |
+| `needs_review` | Menunggu keputusan HR |
+| `waiting_approval` | Overtime request hari itu masih pending (didahulukan) |
+| `not_calculated` | Ada menit lembur tetapi belum ada hasil (mis. tanpa overtime rule) |
+
+`worked_minutes` (setelah break), `approved_minutes`, `paid_minutes` (menit `validated` termasuk adjustment), `transaction_id`, `approval_source`, `approval_number` (nomor SPL), `components[]`.
 
 ## 7. Perubahan & Periode Terkunci
 
@@ -303,10 +322,12 @@ Rincian blok ini:
 | POST | `/attendance/overtime/{id}/cancel` `{note?}` | write; approve untuk request SPL |
 | POST | `/attendance/me/overtime/{id}/cancel` | self (bukan request SPL) |
 | GET | `/attendance/overtime` (`status`, `employee_id`, `branch_id`, `date_from`, `date_to`, `source=batch\|single`, `batch_id`) | read |
-| GET | `/attendance/overtime/transactions` (`period`, `status`, `realization_status`, `employee_id`) | read |
+| GET | `/attendance/me/records/{id}/overtime` — sama, record sendiri | self |
+| GET | `/attendance/records/{id}/overtime` — transaksi hari itu beserta adjustment | read |
+| GET | `/attendance/overtime/transactions` *(deprecated, pakai Daily Records)* (`period`, `status`, `realization_status`, `employee_id`) | read |
 | GET | `/attendance/overtime/transactions/{id}` | read |
 | GET | `/attendance/overtime/transactions/summary?period=` | read |
-| POST | `/attendance/overtime/transactions/process` `{date_from, date_to, employee_ids?}` | write |
+| POST | `/attendance/overtime/transactions/process` *(deprecated, pakai Evaluate)* `{date_from, date_to, employee_ids?}` | write |
 | POST | `/attendance/overtime/transactions/{id}/review` `{eligible_minutes, note}` | approve |
 | GET | `/attendance/me/overtime/transactions` | self |
 | GET | `/attendance/overtime-batches` (`status`, `branch_id`, `employee_id`, `date_from`, `date_to`), `/attendance/overtime-batches/{id}` | read |

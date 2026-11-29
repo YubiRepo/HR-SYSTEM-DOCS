@@ -98,12 +98,16 @@ Response berisi record absen: `id`, `date`, `clock_in`, `clock_out`, `status[]`,
     "clock_in": "08:03",
     "clock_out": null,
     "status": ["workday", "incomplete", "on_time"],
-    "can_clock_out": true
+    "can_clock_out": true,
+    "record_id": "…",
+    "overtime": null
   }
 }
 ```
 - `day_kind`: `workday` / `day_off` / `holiday`. Cuti **bukan** jenis hari: hari kerja yang tertutup cuti tetap `workday`. Untuk menampilkan info cuti hari ini, panggil `GET /leave/me/requests?status=approved` (lihat [leave.md](./leave.md) §5) dengan `date_from` = `date_to` = hari ini (filter overlap rentang cuti).
 - Di hari libur, `overtime_required: true` dan `overtime_access` berisi dokumen lembur yang membuka hari itu (`source`, `label`, `start`, `end`). Bila `overtime_access` tidak ada, clock-in akan ditolak.
+
+- `record_id` ada setelah record hari itu terbentuk; `overtime` sama dengan §5 (`null` bila belum ada record atau plan tanpa lembur). Response clock-out juga membawa `overtime` hasil hitung terbaru.
 
 ## 4. Jadwal Saya — `GET /attendance/me/schedule?date_from=2026-09-01&date_to=2026-09-07`
 **Permission:** `attendance:self`. Mengembalikan satu baris per hari (maks 62 hari):
@@ -127,7 +131,27 @@ Response berisi record absen: `id`, `date`, `clock_in`, `clock_out`, `status[]`,
 - `is_holiday` / `holiday_name`: libur yang berlaku (`is_observed`) untuk tenant atau cabang karyawan — sama dengan yang dipakai clock-in. Di hari libur `shift` tetap ditampilkan bila terjadwal, tetapi clock-in mengikuti aturan hari libur (perlu lembur, lihat §3).
 
 ## 5. Riwayat Absen Saya — `GET /attendance/me?date_from=…&date_to=…`
-**Permission:** `attendance:self`.
+**Permission:** `attendance:self`. Tiap item membawa `overtime` (`null` bila plan tanpa lembur):
+```json
+"overtime": { "status": "partly_paid", "worked_minutes": 180, "approved_minutes": 120, "paid_minutes": 120,
+  "transaction_id": "…", "approval_source": "request", "approval_number": "SPL/2026/11/0001",
+  "components": [{ "code": "OT1", "name": "Overtime 1", "minutes": 60 }] }
+```
+`status`: `none` · `paid` · `partly_paid` · `not_paid` · `needs_review` · `waiting_approval` · `not_calculated`.
+
+| Field | Arti untuk karyawan |
+|---|---|
+| `worked_minutes` | Menit lembur, break sudah dipotong (bila `not_calculated`: menit dari absensi, belum dipotong break) |
+| `approved_minutes` | Menit yang disetujui |
+| `paid_minutes` | Menit yang **diakui untuk payroll**, termasuk adjustment. Labeli "Diakui", bukan "Dibayar": ini belum berarti gajinya sudah dibayarkan |
+| `components` | Rincian menit diakui per komponen (OT1, OT2, …) |
+| `approval_source`, `approval_number` | `request` / `quota` / kosong; nomor SPL bila dari SPL |
+
+### 5a. Detail lembur satu hari — `GET /attendance/me/records/{record_id}/overtime`
+**Permission:** `attendance:self`, hanya record sendiri (record orang lain → `404`). Array transaksi hari itu: transaksi regular lebih dulu, lalu adjustment; kosong bila belum ada hasil. Yang berguna di layar detail:
+- `facts_snapshot.break_minutes`, `facts_snapshot.approved_start_at` / `approved_end_at`
+- `review_note` (catatan HR), `reviewed_at`
+- `type: "adjustment"`: `eligible_overtime_minutes` = selisih (boleh negatif), `effective_date` = tanggal dihitung payroll
 
 ## 6. Koreksi (Lupa Absen) — `POST /attendance/me/records/{record_id}/correction`
 **Permission:** `attendance:self`. Koreksi selalu menempel pada record hari itu, dan record harus milik sendiri. *(Sebelumnya `POST /attendance/records/{record_id}/correction` — sekarang khusus HR, `attendance:write`.)*
@@ -145,7 +169,7 @@ Response berisi record absen: `id`, `date`, `clock_in`, `clock_out`, `status[]`,
 | `GET /attendance/me/overtime` | Lembur saya: ajuan sendiri **dan** lembur dari SPL (`batch` terisi) |
 | `POST /attendance/me/overtime/{id}/cancel` | Batalkan ajuan sendiri (yang sudah approved hanya bisa dibatalkan sebelum mulai). Lembur dari SPL → `409 OVERTIME_REQUEST_NOT_CANCELLABLE` |
 | `GET /attendance/me/overtime-batches/{batch.id}/pdf` | PDF Surat Perintah Lembur (hanya yang memuat saya) |
-| `GET /attendance/me/overtime/transactions` | Realisasi lembur |
+| `GET /attendance/me/overtime/transactions` | Realisasi lembur *(deprecated — pakai `overtime` di §5 dan detail di §5a)* |
 
 > Sebelumnya mobile memakai `POST /attendance/overtime` dan `/attendance/overtime/{id}/cancel` dengan `employee_id` di body. Kedua endpoint itu sekarang khusus HR (`attendance:write`). Pakai route `/me` di atas; `employee_id` tidak perlu dikirim.
 

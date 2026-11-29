@@ -16,6 +16,7 @@ Kekurangan endpoint modul **Attendance** di [API docs](../api/README.md) yang di
 | [ATT-9](#att-9) | `timestamp` clock-in/out dari client tidak dibatasi | P1 | `Done` |
 | [ATT-10](#att-10) | `POST /attendance/me/overtime` masih mewajibkan `employee_id` | P2 | `Done` |
 | [ATT-11](#att-11) | **Breaking:** Overtime Order dihapus, SPL menjadi overtime request | P1 | `Done` (BE) — mobile perlu menyesuaikan |
+| [ATT-12](#att-12) | Hasil lembur ada di daily record | P3 | `Done` (BE) — opsional di mobile |
 
 ---
 
@@ -218,3 +219,15 @@ Bila `/me/rules` tersedia, app cukup memanggil endpoint itu; `/me/geofence` bole
 - **Data lama:** SPL dari Overtime Order tidak dimigrasikan dan tidak tampil lagi.
 - **Yang perlu dikerjakan di app:** hapus tab SPL dan pemanggilan `/me/overtime-orders`; tampilkan nomor SPL + tombol PDF di daftar lembur; sembunyikan Batal untuk item SPL; sesuaikan routing notifikasi.
 - **Rilis:** tidak ada endpoint kompatibilitas, jadi tab SPL di versi app lama mendapat `404` begitu API naik. Koordinasikan waktu rilis dengan backend. Catatan perubahan lengkap: [plans/2026-11-29](../../../plans/2026-11-29-spl-bulk-overtime-request.md).
+
+### ATT-12
+**Hasil lembur ada di daily record** · P3 · `Done` (BE) — opsional di mobile
+
+- **Dari backend (29 Nov 2026):** `GET /attendance/me` membawa `overtime` per hari, jadi realisasi lembur bisa ditampilkan langsung di riwayat absen. Lihat [api/attendance.md §5](../api/attendance.md).
+- **Layar hari ini & clock-out:** `GET /attendance/me/today` membawa `record_id` dan `overtime`; response `POST /attendance/clock-out` membawa `overtime`. Bila gagal dibaca nilainya `null` dan absennya tetap berhasil.
+- **Detail:** `GET /attendance/me/records/{record_id}/overtime` (§5a) untuk catatan HR, break, jam yang disetujui, dan adjustment.
+- **Label:** `paid_minutes` = menit yang diakui payroll. Tampilkan sebagai "Diakui", bukan "Dibayar".
+- **Belum ada:** total lembur per periode dan paging di `GET /attendance/me` (maks 100 record). Buka issue bila dibutuhkan.
+- **Tidak breaking:** `GET /attendance/me/overtime/transactions` tetap ada, tetapi deprecated. Item `NOT_REALIZED` baru tidak lagi dibuat, dan yang lama hilang saat harinya dihitung ulang.
+- **Waktu hitung:** lembur dihitung segera setelah clock-out, bukan menunggu job harian.
+- Catatan perubahan: [plans/2026-11-29](../../../plans/2026-11-29-overtime-di-daily-records.md).

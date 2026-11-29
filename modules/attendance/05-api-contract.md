@@ -16,9 +16,9 @@ Prefix `/api/v1/attendance`. Envelope standar HRMS. Dijaga Entitlement (fitur `a
 | GET | `/attendance/me/today` | Jadwal & status hari ini | `attendance:self` |
 | GET | `/attendance/me/geofence` | Geofence efektif cabang sendiri (preview) | `attendance:self` |
 | GET | `/attendance/me/rules` | Attendance rule efektif cabang sendiri (bentuk sama dengan `GET /attendance/rules`; `data: null` bila belum ada rule) | `attendance:self` |
-| GET | `/attendance/records` | Daftar catatan (filter) | `attendance:read` |
+| GET | `/attendance/records` | Daftar catatan (filter, termasuk `overtime_status`); tiap item membawa `overtime` — lihat [13 §6.1](./13-overtime-management.md#_6-1-lembur-di-daily-records) | `attendance:read` |
 | POST | `/attendance/records` | Input manual (HR) | `attendance:write` |
-| POST | `/attendance/records/evaluate` | Evaluasi periode: `{date_from, date_to, branch_id?}` (maks 31 hari, s/d kemarin). Hari tanpa record diisi record `source=system` (absent, workday tertutup cuti, holiday, day_off); record system lama dihitung ulang; record ber-clock-in/manual/terkoreksi tidak disentuh. Response: ringkasan jumlah per status + yang di-skip | `attendance:write` |
+| POST | `/attendance/records/evaluate` | Evaluasi periode, lalu menghitung lemburnya (`overtime` di hasil; `null` bila plan tanpa lembur): `{date_from, date_to, branch_id?}` (maks 31 hari, s/d kemarin). Hari tanpa record diisi record `source=system` (absent, workday tertutup cuti, holiday, day_off); record system lama dihitung ulang; record ber-clock-in/manual/terkoreksi tidak disentuh. Response: ringkasan jumlah per status + yang di-skip | `attendance:write` |
 | POST | `/attendance/me/records/{id}/correction` | Ajukan koreksi atas catatan milik sendiri | `attendance:self` |
 | POST | `/attendance/records/{id}/correction` | Ajukan/terapkan koreksi atas nama karyawan (HR), dibatasi cabang | `attendance:write` |
 | GET | `/attendance/me/corrections` | Status pengajuan koreksi milik sendiri | `attendance:self` |
