@@ -12,7 +12,7 @@ Budi · 2026-01-15
 
 Satu hari bisa punya beberapa pasang (mis. keluar-masuk saat istirahat) — tergantung kebijakan tenant.
 
-**Day off & hari libur** (tanpa shift, atau hari libur nasional walau ada shift) adalah hari lembur. Clock in lewat aplikasi (ESS/mobile/web) di hari itu **wajib** punya SPL issued atau overtime request approved untuk tanggal tersebut. Detailnya ada di `13-overtime-management.md` §5.5.
+**Day off & hari libur** (tanpa shift, atau hari libur nasional walau ada shift) adalah hari lembur. Clock in lewat aplikasi (ESS/mobile/web) di hari itu **wajib** punya overtime request approved (diajukan sendiri atau dari SPL) untuk tanggal tersebut. Detailnya ada di `13-overtime-management.md` §5.5.
 
 ---
 

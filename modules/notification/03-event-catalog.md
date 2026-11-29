@@ -48,8 +48,8 @@ Bahasa penerima = `locale` device yang paling baru aktif (`POST /devices`); tanp
 | `overtime.rejected` | approval | | 🔔 📱 ✉ | | attendance: review lembur ditolak | `work_date` | | `/go/attendance` |
 | `correction.approved` | approval | | 🔔 📱 | | attendance: review koreksi final | `work_date` | | `/go/attendance` |
 | `correction.rejected` | approval | | 🔔 📱 | | attendance: review koreksi ditolak | `work_date` | | `/go/attendance` |
-| `overtime_order.issued` | attendance | | 🔔 📱 ✉ | | attendance: SPL `issued` (per baris) | `work_date`, `start_time`, `end_time` | | `/go/attendance` |
-| `overtime_order.cancelled` | attendance | | 🔔 📱 ✉ | | attendance: SPL issued / barisnya dibatalkan | `work_date` | | `/go/attendance` |
+| `overtime_order.issued` | attendance | | 🔔 📱 ✉ | | attendance: SPL diterbitkan (per karyawan; ref = overtime request miliknya) | `work_date`, `start_time`, `end_time` | | `/go/attendance` |
+| `overtime_order.cancelled` | attendance | | 🔔 📱 ✉ | | attendance: SPL / request SPL karyawan itu dibatalkan (ref = overtime request miliknya) | `work_date` | | `/go/attendance` |
 | `attendance.auto_clocked_out` | attendance | | 🔔 📱 | | attendance: sweep auto clock-out (sweep sedang nonaktif) | `work_date`, `clock_out_time` | `date` | `/go/attendance` |
 | `schedule.changed` | attendance | | 🔔 📱 | | attendance: assign / generate pola / hapus jadwal, hari ini s/d +14 | `from_date`, `to_date` | `date` | `/go/attendance` |
 | `payroll.payslip_published` | payroll | | 🔔 📱 ✉ | ✅ | payroll: run disetujui final (per slip) | `period_month` | | `/go/payslip` |

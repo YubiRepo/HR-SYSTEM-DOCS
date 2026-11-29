@@ -46,7 +46,7 @@ Master kode komponen lembur — **siapkan dulu** sebelum membuat tier rule.
 |---|---|
 | **Active** (switch di editor) | On = rule bisa dipakai Working Pattern. Off = lembur karyawan pada pola yang memakai rule ini **tidak diproses** (skipped) sampai diaktifkan lagi |
 | **Rule Code / Name / Description** | Identitas aturan; kode unik per tenant |
-| **Unapproved overtime** | Lembur tanpa request/SPL: *Not eligible* (dicatat, tidak dihitung), *Needs review* (HR menentukan menit eligible), atau *Auto-approved* (dibayar s.d. **Auto quota** day type) |
+| **Unapproved overtime** | Lembur tanpa request approved (sendiri atau dari SPL): *Not eligible* (dicatat, tidak dihitung), *Needs review* (HR menentukan menit eligible), atau *Auto-approved* (dibayar s.d. **Auto quota** day type) |
 | **Excess overtime** | Kelebihan dari waktu yang disetujui: pilihan sama; *Auto-approved* = dibayar s.d. **Excess quota** day type |
 | **Day Types & Details** | Satu list klasifikasi hari dari sistem (`WORKING_DAY`, `REST_DAY`, `HOLIDAY`) — **tidak bisa ditambah, dihapus, atau diubah kodenya**. Urutan list = **prioritas**: bila satu tanggal cocok dengan beberapa, yang paling atas menang; ubah dengan panah naik/turun. **Active** menandai apakah rule ini mencakup hari tersebut; day type otomatis aktif saat detail pertamanya ditambahkan |
 | Buka/tutup day type | Klik baris untuk membuka detail, kuota, dan break milik day type itu. Masalah (celah jam, kuota, break) tampil di baris day type |

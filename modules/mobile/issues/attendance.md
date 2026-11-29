@@ -15,6 +15,7 @@ Kekurangan endpoint modul **Attendance** di [API docs](../api/README.md) yang di
 | [ATT-8](#att-8) | Clock-in tetap diterima saat cuti approved | P2 | `Done` |
 | [ATT-9](#att-9) | `timestamp` clock-in/out dari client tidak dibatasi | P1 | `Done` |
 | [ATT-10](#att-10) | `POST /attendance/me/overtime` masih mewajibkan `employee_id` | P2 | `Done` |
+| [ATT-11](#att-11) | **Breaking:** Overtime Order dihapus, SPL menjadi overtime request | P1 | `Done` (BE) — mobile perlu menyesuaikan |
 
 ---
 
@@ -196,3 +197,24 @@ Bila `/me/rules` tersedia, app cukup memanggil endpoint itu; `/me/geofence` bole
 - **Usulan:** DTO terpisah untuk `/me` tanpa `employee_id`, atau hapus `binding:"required"` lalu validasi `employee_id` hanya di route HR.
 - **Catatan BE:** diperbaiki 28 Nov 2026. `/me/overtime` kini bind ke DTO sendiri, `SubmitMyOvertimeRequestRequest` (`application/overtimerequest/command/dto.go`), tanpa `employee_id`; handler `SubmitMine` mengisinya dari karyawan login lewat `ForEmployee`. Body tanpa `employee_id` diterima; `employee_id` yang masih dikirim app lama diabaikan (tidak ditolak), jadi app tidak perlu diubah dan boleh berhenti mengirimnya. Route HR `POST /attendance/overtime` tetap mewajibkan `employee_id`. Test: `dto_test.go`.
 
+### ATT-11
+**Breaking: Overtime Order dihapus, SPL menjadi overtime request** · P1 · `Done` (BE) — mobile perlu menyesuaikan
+
+- **Dari backend (29 Nov 2026):** Overtime Order tidak ada lagi. HR menerbitkan SPL sebagai kumpulan overtime request: tiap karyawan mendapat **satu request miliknya sendiri**, langsung `approved`, dengan header SPL di field `batch`. Ajuan karyawan sendiri tidak berubah (`batch: null`).
+- **Endpoint:**
+
+| Lama | Sekarang |
+|---|---|
+| `GET /attendance/me/overtime-orders` | Dihapus (`404`). Pakai `GET /attendance/me/overtime`; SPL = item dengan `batch` terisi |
+| `GET /attendance/me/overtime-orders/{id}/pdf` | `GET /attendance/me/overtime-batches/{batch.id}/pdf` |
+| `GET/POST /attendance/overtime-orders…` (HR) | `GET/POST /attendance/overtime-batches…`, tanpa draft dan tanpa `/issue` |
+
+- **Field baru di overtime request:** `batch: {id, number, title, task_description, issued_at} | null` dan `cancel_note`.
+- **Batal:** karyawan tidak bisa membatalkan lembur dari SPL → `409 OVERTIME_REQUEST_NOT_CANCELLABLE`. Sembunyikan tombol Batal bila `batch` terisi.
+- **`GET /attendance/me/today`:** `overtime_access.source` sekarang selalu `request` (tidak ada lagi `order`); `overtime_access.label` tetap nomor SPL bila dari SPL. Jangan membedakan SPL lewat `source`.
+- **Transaksi lembur:** `approval_source` tinggal `request` / `quota`; `overtime_order_id` dan `overtime_order_line_id` dihapus.
+- **Notifikasi:** key `overtime_order.issued` / `overtime_order.cancelled` **tetap**, tetapi `ref_type` menjadi `overtime_request` dan `ref_id` menjadi id request karyawan. Notifikasi lama masih ber-`ref_type` `overtime_order` dengan id yang sudah tidak ada: buka daftar lembur saja, jangan memanggil detailnya.
+- **Error code:** `OVERTIME_ORDER_*` diganti `OVERTIME_BATCH_NOT_FOUND`, `INVALID_OVERTIME_BATCH_ARGUMENT`, `OVERTIME_BATCH_NOT_CANCELLABLE`, `OVERTIME_BATCH_CONFLICT`.
+- **Data lama:** SPL dari Overtime Order tidak dimigrasikan dan tidak tampil lagi.
+- **Yang perlu dikerjakan di app:** hapus tab SPL dan pemanggilan `/me/overtime-orders`; tampilkan nomor SPL + tombol PDF di daftar lembur; sembunyikan Batal untuk item SPL; sesuaikan routing notifikasi.
+- **Rilis:** tidak ada endpoint kompatibilitas, jadi tab SPL di versi app lama mendapat `404` begitu API naik. Koordinasikan waktu rilis dengan backend. Catatan perubahan lengkap: [plans/2026-11-29](../../../plans/2026-11-29-spl-bulk-overtime-request.md).

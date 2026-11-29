@@ -38,6 +38,7 @@ Ringkasan semua issue di [`issues/`](./README.md) dan urutan pengerjaannya secar
 | [PAY-1](./payroll.md#pay-1) | API pinjaman & kasbon | P2 | Perlu keputusan | — | 0 → 5 |
 | [PAY-2](./payroll.md#pay-2) | Hitung payroll `500` untuk satu karyawan; TER B/C tidak di-seed | P2 | Open | — | — |
 | [ATT-10](./attendance.md#att-10) | `/me/overtime` masih wajib `employee_id` | P2 | Done | Diperbaiki 28 Nov 2026 (DTO `/me` tanpa `employee_id`) | ✅ |
+| [ATT-11](./attendance.md#att-11) | **Breaking:** Overtime Order → SPL sebagai overtime request | P1 | Done (BE) | 29 Nov 2026; **mobile perlu menyesuaikan sebelum rilis API** | mobile |
 | [AUTH-3](./auth.md#auth-3) | Cek ketersediaan username / HP | P2 | Done | Done | — |
 | [ATT-4](./attendance.md#att-4) | Jadwal tandai hari cuti | P3 | Done | Done (via Leave) | — |
 

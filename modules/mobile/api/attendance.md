@@ -142,12 +142,18 @@ Response berisi record absen: `id`, `date`, `clock_in`, `clock_out`, `status[]`,
 | Endpoint | Fungsi |
 |---|---|
 | `POST /attendance/me/overtime` | Ajukan lembur: `date`, `planned_start_at`, `planned_end_at`, `reason`, `task_description` (tanpa `employee_id`) |
-| `GET /attendance/me/overtime` | Ajuan lembur saya |
-| `POST /attendance/me/overtime/{id}/cancel` | Batalkan ajuan sendiri (yang sudah approved hanya bisa dibatalkan sebelum mulai) |
-| `GET /attendance/me/overtime-orders` · `/{id}/pdf` | Surat Perintah Lembur yang menyebut saya |
+| `GET /attendance/me/overtime` | Lembur saya: ajuan sendiri **dan** lembur dari SPL (`batch` terisi) |
+| `POST /attendance/me/overtime/{id}/cancel` | Batalkan ajuan sendiri (yang sudah approved hanya bisa dibatalkan sebelum mulai). Lembur dari SPL → `409 OVERTIME_REQUEST_NOT_CANCELLABLE` |
+| `GET /attendance/me/overtime-batches/{batch.id}/pdf` | PDF Surat Perintah Lembur (hanya yang memuat saya) |
 | `GET /attendance/me/overtime/transactions` | Realisasi lembur |
 
 > Sebelumnya mobile memakai `POST /attendance/overtime` dan `/attendance/overtime/{id}/cancel` dengan `employee_id` di body. Kedua endpoint itu sekarang khusus HR (`attendance:write`). Pakai route `/me` di atas; `employee_id` tidak perlu dikirim.
+
+> **Berubah 29 Nov 2026 (breaking):** `GET /attendance/me/overtime-orders` dan `/{id}/pdf` dihapus. SPL sekarang tampil sebagai ajuan lembur biasa di `GET /attendance/me/overtime`, langsung `approved`, dengan `batch`:
+> ```json
+> "batch": { "id": "…", "number": "SPL/2026/11/0001", "title": "Stock opname", "task_description": "…", "issued_at": "2026-11-29T03:00:00Z" }
+> ```
+> `batch: null` = diajukan sendiri. `cancel_note` terisi bila dibatalkan dengan catatan. Rincian: [ATT-11](../issues/attendance.md#att-11).
 
 ## 8. Approval (Manajer/HR)
 **Permission:** `attendance:approve`.

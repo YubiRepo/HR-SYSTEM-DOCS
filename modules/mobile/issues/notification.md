@@ -60,7 +60,7 @@ Teks contoh dalam bahasa Indonesia; teks `en` menyesuaikan. Kolom channel: 🔔 
 | 6 | `correction.approved` | approval | Pengaju | Review koreksi disetujui (final) | `attendance_correction` / id | **Koreksi disetujui** · "Jam masuk 26 Nov diubah ke 08:00" | 🔔 📱 | |
 | 7 | `correction.rejected` | approval | Pengaju | Review koreksi ditolak | `attendance_correction` / id | **Koreksi ditolak** · "Koreksi jam masuk 26 Nov ditolak" | 🔔 📱 | |
 | 8 | `payroll.payslip_published` | payroll | Karyawan pemilik slip pada run itu | Payroll run **disetujui final**. Tidak ada langkah "terbit" tersendiri: slip terlihat di ESS sejak run `approved` | `payslip` / id | **Slip gaji terbit** · "Slip gaji November 2026 sudah tersedia" (tanpa nominal) | 🔔 📱 ✉ | ✅ |
-| 9 | `overtime_order.issued` | attendance | Karyawan di baris SPL yang aktif | SPL berstatus `issued` | `overtime_order` / id | **Surat perintah lembur** · "Anda dijadwalkan lembur 28 Nov 17:00–20:00" | 🔔 📱 ✉ | |
+| 9 | `overtime_order.issued` | attendance | Karyawan di SPL | SPL diterbitkan | `overtime_request` / id request karyawan itu | **Surat perintah lembur** · "Anda dijadwalkan lembur 28 Nov 17:00–20:00" | 🔔 📱 ✉ | |
 | 10 | `attendance.auto_clocked_out` | attendance | Karyawan | Sweep auto clock-out menutup record (`auto_clockout_enabled`). **Catatan:** sweep saat ini dinonaktifkan di server; event aktif setelah sweep dinyalakan | `attendance_record` / record id | **Absen pulang otomatis** · "Absen pulang 26 Nov ditutup otomatis. Ajukan koreksi bila jamnya salah." | 🔔 📱 | |
 | 11 | `employment.contract_expiring` (+ `employment.contract_expiring_team` untuk HR) | employment | Karyawan + pemegang `employees:read` cabangnya | Job harian `core_hr.contract.expiry_check` (menggantikan sender email `Noop`). Dikirim **sekali per ambang**: H-30 dan H-7 | `contract` / id | **Kontrak segera berakhir** · "Kontrak Anda berakhir 31 Des 2026" | 🔔 📱 ✉ | |
 | 12 | `employment.assignment_changed` | employment | Karyawan | Mutasi/promosi **diterapkan**, baik langsung saat disetujui maupun lewat job `core_hr.mutation_request.apply_scheduled` | `assignment` / assignment id | **Penempatan baru** · "Mulai 1 Des Anda di Cabang Bandung sebagai Supervisor" | 🔔 📱 ✉ | |
@@ -74,7 +74,7 @@ Teks contoh dalam bahasa Indonesia; teks `en` menyesuaikan. Kolom channel: 🔔 
 |---|---|---|---|---|---|---|---|---|
 | 16 | `payroll.run_approved` | payroll | Pembuat run (maker) | Payroll run disetujui final | `payroll_run` / id | **Payroll disetujui** · "Payroll November 2026 Cabang Jakarta disetujui" | 🔔 📱 ✉ | |
 | 17 | `payroll.run_rejected` | payroll | Pembuat run (maker) | Payroll run ditolak (kembali ke `calculated`) | `payroll_run` / id | **Payroll ditolak** · "Payroll November 2026 ditolak. Lihat catatan approver." | 🔔 📱 ✉ | |
-| 18 | `overtime_order.cancelled` | attendance | Karyawan di baris SPL | SPL yang sudah `issued` dibatalkan, atau baris karyawan itu dibatalkan | `overtime_order` / id | **SPL dibatalkan** · "Lembur 28 Nov dibatalkan" | 🔔 📱 ✉ | |
+| 18 | `overtime_order.cancelled` | attendance | Karyawan di SPL | SPL dibatalkan, atau request karyawan itu dibatalkan | `overtime_request` / id request karyawan itu | **SPL dibatalkan** · "Lembur 28 Nov dibatalkan" | 🔔 📱 ✉ | |
 | 19 | `leave.cancelled_by_hr` | approval | Pengaju | HR membatalkan cuti yang **masih menunggu**. Membatalkan cuti yang sudah disetujui belum ada fiturnya (non-goal v1) | `leave_request` / id | **Cuti dibatalkan HR** · "Pengajuan cuti 20–21 Nov dibatalkan oleh HR" | 🔔 📱 ✉ | |
 | 20 | `auth.password_changed` | system | Pemilik akun | Password diganti sendiri, lewat reset, atau direset admin | — | **Password diganti** · "Password akun Anda diganti pada 28 Nov 10:15. Bukan Anda? Hubungi admin." | 🔔 ✉ | ✅ |
 | 21 | `billing.invoice_issued` | system | Pemegang `billing:read` di tenant | Tagihan terbit (perpanjangan otomatis atau terbit manual) | `invoice` / id | **Tagihan baru** · "Tagihan baru PT Yubi untuk 1 Des – 31 Des 2026 terbit, jatuh tempo 10 Des 2026" | 🔔 ✉ | ✅ |
@@ -155,8 +155,8 @@ Mobile membuka layar dari `ref_type` + `ref_id`. **Link mobile** di bawah adalah
 |---|---|---|---|---|---|
 | `overtime.approved` | `overtime_request` | overtime request id | — | `/overtime?tab=requests&id={ref_id}` | Tab **Pengajuan**, kartu di-highlight |
 | `overtime.rejected` | `overtime_request` | overtime request id | — | `/overtime?tab=requests&id={ref_id}` | sama |
-| `overtime_order.issued` | `overtime_order` | SPL id | — | `/overtime?tab=orders&id={ref_id}` | Tab **SPL** |
-| `overtime_order.cancelled` | `overtime_order` | SPL id | — | `/overtime?tab=orders&id={ref_id}` | Tab **SPL** |
+| `overtime_order.issued` | `overtime_request` | request id | — | `/overtime?id={ref_id}` | Ajuan lembur (berlabel nomor SPL). Notifikasi lama ber-`ref_type` `overtime_order` → `/overtime` saja, lihat [ATT-11](./attendance.md#att-11) |
+| `overtime_order.cancelled` | `overtime_request` | request id | — | `/overtime?id={ref_id}` | Ajuan lembur (berlabel nomor SPL). Notifikasi lama ber-`ref_type` `overtime_order` → `/overtime` saja, lihat [ATT-11](./attendance.md#att-11) |
 | `correction.approved` | `attendance_correction` | correction id | — | `/attendance?tab=summary&id={ref_id}` | Tab **Ringkasan** → Pengajuan koreksi |
 | `correction.rejected` | `attendance_correction` | correction id | — | `/attendance?tab=summary&id={ref_id}` | sama |
 | `attendance.auto_clocked_out` | `attendance_record` | record id | `date` | `/attendance?tab=today&date={date}` | Tab **Hari Ini** (atau riwayat tanggal itu) + tombol koreksi |

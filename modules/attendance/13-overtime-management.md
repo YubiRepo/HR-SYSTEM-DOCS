@@ -1,6 +1,6 @@
 # 13 · Overtime Management
 
-Pengelolaan lembur end-to-end di modul Attendance: aturan lembur (Overtime Rule) yang terpusat, klasifikasi hari dari modul sumber, tiga sumber otorisasi (kuota auto-approve per day type, Overtime Request, dan Overtime Order/SPL), realisasi dari data kehadiran, transaksi final dengan breakdown per komponen OT, dan rekap per periode yang siap dikonsumsi Payroll.
+Pengelolaan lembur end-to-end di modul Attendance: aturan lembur (Overtime Rule) yang terpusat, klasifikasi hari dari modul sumber, dua sumber otorisasi (kuota auto-approve per day type dan Overtime Request, diajukan karyawan atau diterbitkan HR lewat SPL), realisasi dari data kehadiran, transaksi final dengan breakdown per komponen OT, dan rekap per periode yang siap dikonsumsi Payroll.
 
 Semua durasi dalam **menit**.
 
@@ -13,9 +13,9 @@ HR Setting → Overtime Rules        : master rule + day types + tiers (OT1, OT2
 HR Setting → Working Patterns      : tiap pattern memilih overtime rule (schedule_patterns.overtime_rule_id)
 HR Setting → Working Time (shift)  : pengukuran OT: mulai setelah / pembulatan / toleransi
 Karyawan / HR → Overtime Request   : window rencana (mulai–selesai) → approve (boleh dipersingkat) / reject / cancel
-Atasan / HR → Overtime Order (SPL) : surat perintah lembur bernomor untuk banyak karyawan → draft → issued / cancelled
+Atasan / HR → SPL (bulk request)   : header bernomor + satu request approved per karyawan → issued / cancelled
 Attendance                         : clock in/out, mesin, koreksi → attendance_records
-Overtime processing                : fakta attendance + approval (request / SPL / kuota) + rule → overtime transaction + breakdown
+Overtime processing                : fakta attendance + approval (request / kuota) + rule → overtime transaction + breakdown
 HR → Overtime Transactions         : review transaksi "needs review"
 Attendance summary (per periode)   : total menit per komponen OT → dikonsumsi Payroll
 ```
@@ -110,11 +110,11 @@ Validasi: `0 ≤ tolerance < rounding`.
 
 Otorisasi menentukan **berapa menit yang disetujui** (approved). Otorisasi **bukan** sumber durasi aktual — durasi aktual selalu dari attendance (§4).
 
-Ada tiga sumber, dengan urutan prioritas:
+Ada dua sumber, dengan urutan prioritas:
 
 | Prioritas | Sumber | `approval_source` |
 |---|---|---|
-| 1 | Dokumen: **Overtime Request** approved (§5.1) **atau** baris **Overtime Order / SPL** yang issued (§5.2) — paling banyak satu per karyawan per tanggal (§5.4) | `request` / `order` |
+| 1 | **Overtime Request** approved, diajukan sendiri (§5.1) atau dari SPL (§5.2) — paling banyak satu per karyawan per tanggal (§5.4) | `request` |
 | 2 | **Kuota auto-approve** day type (§5.3), hanya bila tidak ada dokumen dan `unauthorized_policy = auto_approved` | `quota` |
 | — | Tidak ada keduanya → lembur *unauthorized* | (kosong) |
 
@@ -135,27 +135,31 @@ Pengajuan per karyawan per tanggal (bottom-up), dari ESS atau HR atas nama karya
 Status: `pending` → `approved` / `rejected`; `cancelled` bisa dari pending, atau dari approved sebelum waktu mulai.
 
 Aturan:
-- Maksimal satu request *pending/approved* per karyawan per tanggal, dan tidak boleh di tanggal yang sudah dipegang SPL (§5.4).
+- Maksimal satu request *pending/approved* per karyawan per tanggal, dan termasuk request dari SPL (§5.4).
 - Reviewer tidak boleh menyetujui request miliknya sendiri.
 - Bila `ot_requires_approval = false`, request langsung approved untuk seluruh window.
 
-### 5.2 Overtime Order — SPL (Surat Perintah Lembur)
+### 5.2 SPL (Surat Perintah Lembur) — bulk Overtime Request
 
-Perintah lembur top-down dari atasan/HR, satu dokumen untuk **satu tanggal kerja dan banyak karyawan**. Aggregate terpisah dari request: baris SPL yang issued **langsung** menjadi otorisasi transaksi, tanpa membuat Overtime Request.
+Instruksi lembur dari HR/atasan untuk **satu tanggal kerja dan banyak karyawan**. SPL adalah **header** (`overtime_batches`) di atas OT request: tiap karyawan mendapat **satu Overtime Request miliknya sendiri**, langsung `approved` tanpa approval berjenjang. Request yang diajukan sendiri tidak punya header (`batch_id` kosong).
 
 | Bagian | Isi |
 |---|---|
-| Header | `work_date`, `branch_id?`, `title?`, `task_description` (wajib), `reason?`, `issuer_employee_id?` (pemberi perintah / penanda tangan), `order_number` (terisi saat issued) |
-| Baris (per karyawan) | `employee_id` (unik per SPL), `planned_start_at` / `planned_end_at` (boleh melewati tengah malam, maks 24 jam), `planned_minutes` (diturunkan), `task_description?`, status `active` / `cancelled` |
+| Header | `number`, `work_date`, `branch_id?`, `title?`, `task_description` (wajib), `reason?`, `issuer_employee_id?` (penanda tangan), `issued_by`, `issued_at` |
+| Request (per karyawan) | Overtime Request biasa (§5.1) dengan `batch_id`; `task_description` kosong mengikuti header |
 
-Status SPL:
-- `draft` — bebas diedit atau dihapus; **tidak** mengunci hari karyawan mana pun.
-- `issued` — mendapat nomor `SPL/{YYYY}/{MM}/{NNNN}` (urut per tenant per bulan `work_date`, tabel `document_sequences`), setiap baris aktif mengunci hari karyawannya (§5.4). Gagal seluruhnya bila ada karyawan yang harinya sudah dipegang dokumen lain (`OVERTIME_ORDER_CONFLICT`, menyebut karyawannya).
-- `cancelled` — membatalkan seluruh SPL, hanya **sebelum jam mulai** baris aktif paling awal. Pembatalan per baris juga bisa (sebelum jam mulai baris itu); bila baris aktif terakhir dibatalkan, SPL ikut `cancelled`.
+Aturan:
+- **Tanpa draft.** Menerbitkan (`attendance:approve`) dalam satu transaksi: mengunci hari semua karyawan (§5.4), mengambil nomor `SPL/{YYYY}/{MM}/{NNNN}` (urut per tenant per bulan `work_date`, tabel `document_sequences`), menyimpan header dan semua request. Satu karyawan bentrok → semuanya batal (`OVERTIME_BATCH_CONFLICT`, menyebut karyawannya).
+- Penerbit tidak boleh mencantumkan dirinya sendiri (`OVERTIME_SELF_APPROVAL`).
+- Header tidak bisa diedit; salah isi → batalkan lalu terbitkan ulang.
+- Status **diturunkan** dari request: `issued` selama ada request approved, `cancelled` bila tidak ada.
+- Membatalkan SPL (`attendance:approve`): hanya **sebelum jam mulai** request aktif paling awal, semua request ikut batal.
+- Membatalkan satu karyawan: `POST /attendance/overtime/{id}/cancel`, sebelum jam mulainya. Untuk request SPL butuh `attendance:approve`.
+- Karyawan **tidak bisa** membatalkan request SPL miliknya (`OVERTIME_REQUEST_NOT_CANCELLABLE`). Ia bebas merealisasi atau tidak: tanpa kehadiran lembur → `NOT_REALIZED`.
 
-Approved minutes baris = `planned_minutes` (window SPL tidak dipersingkat). Karyawan bebas merealisasi atau tidak: tanpa kehadiran lembur → `NOT_REALIZED`.
+**Dokumen PDF** (hanya SPL, bukan request tunggal): `GET …/overtime-batches/{id}/pdf`. Isi: kop tenant/cabang, judul & nomor, tanggal lembur, uraian tugas, tabel karyawan (No, NIK, Nama, Jam, Durasi, Uraian Tugas, Paraf), blok tanda tangan Pemberi Perintah & Mengetahui HRD. SPL `cancelled` diberi watermark **DIBATALKAN**. Jam ditampilkan dalam zona waktu cabang (fallback tenant).
 
-**Dokumen PDF**: `GET …/overtime-orders/{id}/pdf` untuk SPL issued/cancelled (draft belum punya nomor). Isi: kop tenant/cabang, judul & nomor, tanggal lembur, uraian tugas, tabel karyawan (No, NIK, Nama, Jam, Durasi, Uraian Tugas, Paraf), blok tanda tangan Pemberi Perintah & Mengetahui HRD. SPL `cancelled` diberi watermark **DIBATALKAN**. Jam ditampilkan dalam zona waktu cabang (fallback tenant).
+> Menggantikan Overtime Order (aggregate terpisah dengan draft dan baris) sejak migration `20261129000001`. Data Overtime Order lama tidak dimigrasikan. Catatan perubahan: [plans/2026-11-29](../../plans/2026-11-29-spl-bulk-overtime-request.md).
 
 ### 5.3 Policy `auto_approved` & Kuota per Day Type
 
@@ -181,14 +185,14 @@ Bila hanya `unauthorized_policy = auto_approved`, kelebihan dari U mengikuti `ex
 
 ### 5.4 Kunci satu dokumen per hari (approval claim)
 
-Tabel `overtime_approval_claims`, unik per `(tenant_id, employee_id, work_date)`, mencatat dokumen mana yang memegang hari karyawan (`source` = `request` / `order`, `source_id` = id request / id baris SPL). Unique index menjamin tidak ada dua dokumen, termasuk saat race.
+Tabel `overtime_approval_claims`, unik per `(tenant_id, employee_id, work_date)`, mencatat dokumen mana yang memegang hari karyawan (`source` = `request`, `source_id` = id request). Unique index menjamin tidak ada dua dokumen, termasuk saat race.
 
 | Dokumen | Mengambil claim | Melepas claim (status negatif) |
 |---|---|---|
 | Overtime Request | submit (pending/approved) | rejected, cancelled |
-| Baris SPL | SPL issued | SPL cancelled, baris cancelled (draft tidak pernah memegang claim) |
+| Request SPL | SPL diterbitkan | request atau SPL-nya cancelled |
 
-Dokumen kedua untuk hari yang sama ditolak (`OVERTIME_DAY_ALREADY_CLAIMED` untuk request, `OVERTIME_ORDER_CONFLICT` untuk SPL) sampai dokumen pertama dalam status negatif. Karena pembatalan hanya bisa sebelum jam mulai, setelah lembur terjadi sumber approval transaksi stabil.
+Dokumen kedua untuk hari yang sama ditolak (`OVERTIME_DAY_ALREADY_CLAIMED` untuk request, `OVERTIME_BATCH_CONFLICT` untuk SPL) sampai dokumen pertama dalam status negatif. Karena pembatalan hanya bisa sebelum jam mulai, setelah lembur terjadi sumber approval transaksi stabil.
 
 ### 5.5 Clock in di day off & hari libur
 
@@ -196,14 +200,14 @@ Day off (tanpa shift) dan hari libur (`holiday`, termasuk yang punya shift terja
 
 | Kondisi | Clock in |
 |---|---|
-| SPL issued (baris aktif) atau request **approved** untuk tanggal itu | Boleh, mulai `start − ot_clock_in_lead_min` (attendance rule, default 60 menit) |
+| Request **approved** (sendiri atau dari SPL) untuk tanggal itu | Boleh, mulai `start − ot_clock_in_lead_min` (attendance rule, default 60 menit) |
 | Request **pending**, Auto quota saja, atau tanpa dokumen | Ditolak `OVERTIME_NOT_APPROVED` |
 | Terlalu awal | Ditolak `OUTSIDE_OVERTIME_WINDOW` (pesan berisi jam buka) |
 | Cuti | Perilaku lama (tanpa cek dokumen) |
 
 - Window dokumen **menggantikan** clock window shift. Clock out bebas setelah clock in.
 - Auto clock-out menutup sesi di **jam selesai dokumen**.
-- `GET /attendance/me/today` menambahkan `day_kind`, `overtime_required`, dan `overtime_access {source, label, start, end}`. ESS menonaktifkan tombol Clock In bila `overtime_required` tanpa `overtime_access`.
+- `GET /attendance/me/today` menambahkan `day_kind`, `overtime_required`, dan `overtime_access {source, label, start, end}` (`source` selalu `request`; `label` = nomor SPL bila request dari SPL). ESS menonaktifkan tombol Clock In bila `overtime_required` tanpa `overtime_access`.
 - **Mesin absensi dan input manual HR tidak diblokir.** Data mesin di hari libur tanpa dokumen tetap tercatat; lemburnya mengikuti `unauthorized_policy` (atau Auto quota bila day type punya).
 - Menit lembur tercatat juga di attendance record (`overtime_minutes`, lihat `03` §4).
 
@@ -231,7 +235,7 @@ Kondisi yang tidak menghasilkan transaksi (dilaporkan sebagai *skipped*):
 - assignment (career path), pattern, schedule, shift;
 - attendance rule, overtime rule;
 - klasifikasi sumber, day type, tier;
-- fakta attendance dan otorisasi (`approval_source`, request / SPL & baris, approved window & menit).
+- fakta attendance dan otorisasi (`approval_source`, request, approved window & menit).
 
 Status: `pending_review`, `validated`, `void`.
 
@@ -296,20 +300,20 @@ Rincian blok ini:
 | POST | `/attendance/overtime` | self / write |
 | POST | `/attendance/overtime/{id}/approve` · `/reject` | approver step aktif atau approve ([05 §3c](./05-api-contract.md#3c-approval-berjenjang-lembur--koreksi)) |
 | GET | `/attendance/overtime/{id}/approval` | read (scope), pemilik, atau approver |
-| POST | `/attendance/overtime/{id}/cancel` | self / write |
+| POST | `/attendance/overtime/{id}/cancel` `{note?}` | write; approve untuk request SPL |
+| POST | `/attendance/me/overtime/{id}/cancel` | self (bukan request SPL) |
+| GET | `/attendance/overtime` (`status`, `employee_id`, `branch_id`, `date_from`, `date_to`, `source=batch\|single`, `batch_id`) | read |
 | GET | `/attendance/overtime/transactions` (`period`, `status`, `realization_status`, `employee_id`) | read |
 | GET | `/attendance/overtime/transactions/{id}` | read |
 | GET | `/attendance/overtime/transactions/summary?period=` | read |
 | POST | `/attendance/overtime/transactions/process` `{date_from, date_to, employee_ids?}` | write |
 | POST | `/attendance/overtime/transactions/{id}/review` `{eligible_minutes, note}` | approve |
 | GET | `/attendance/me/overtime/transactions` | self |
-| GET/POST | `/attendance/overtime-orders` (`status`, `branch_id`, `employee_id`, `date_from`, `date_to`) | read / write |
-| GET/PUT/DELETE | `/attendance/overtime-orders/{id}` (PUT/DELETE hanya draft) | read / write |
-| POST | `/attendance/overtime-orders/{id}/issue` | approve |
-| POST | `/attendance/overtime-orders/{id}/cancel` `{note?}` | approve |
-| POST | `/attendance/overtime-orders/{id}/lines/{lineId}/cancel` `{note?}` | approve |
-| GET | `/attendance/overtime-orders/{id}/pdf` | read |
-| GET | `/attendance/me/overtime-orders`, `/attendance/me/overtime-orders/{id}/pdf` | self (hanya SPL yang memuat dirinya, bukan draft) |
+| GET | `/attendance/overtime-batches` (`status`, `branch_id`, `employee_id`, `date_from`, `date_to`), `/attendance/overtime-batches/{id}` | read |
+| POST | `/attendance/overtime-batches` (terbitkan SPL) | approve |
+| POST | `/attendance/overtime-batches/{id}/cancel` `{note?}` | approve |
+| GET | `/attendance/overtime-batches/{id}/pdf` | read |
+| GET | `/attendance/me/overtime-batches/{id}/pdf` | self (hanya SPL yang memuat dirinya) |
 
 Seluruh route di atas berada di balik entitlement `attendance.overtime`.
 
@@ -325,11 +329,11 @@ Seluruh route di atas berada di balik entitlement `attendance.overtime`.
 | `overtime_components` | Master kode OT per tenant (sumber variabel payroll `ot_min_/ot_wmin_<KODE>`) |
 | `overtime_rule_day_type_breaks` | Tier break per day type (`min_overtime_minutes`, `break_minutes`) |
 | `schedule_patterns.overtime_rule_id` | Rule yang dipakai pattern (nullable; null = lembur tidak diproses) |
-| `overtime_requests` | + window rencana/approved, menit, `reason`, `review_note`, `cancelled_at`; status + `cancelled` |
-| `overtime_approval_claims` | Kunci satu dokumen (request / baris SPL) per karyawan per tanggal (§5.4) |
-| `overtime_orders` / `overtime_order_lines` | SPL: header + baris per karyawan |
+| `overtime_requests` | + window rencana/approved, menit, `reason`, `review_note`, `cancelled_at`, `cancel_note`, `batch_id` (SPL, nullable); status + `cancelled` |
+| `overtime_approval_claims` | Kunci satu dokumen (request) per karyawan per tanggal (§5.4) |
+| `overtime_batches` | Header SPL; barisnya adalah `overtime_requests.batch_id` |
 | `document_sequences` | Nomor urut dokumen per tenant, jenis (`SPL`), dan periode (`YYYY-MM`) |
-| `overtime_transactions` | Hasil final + snapshot (`source_classifications`, `rule_snapshot`, `facts_snapshot`, `input_hash`), `approval_source`, `overtime_order_id`, `overtime_order_line_id` |
+| `overtime_transactions` | Hasil final + snapshot (`source_classifications`, `rule_snapshot`, `facts_snapshot`, `input_hash`), `approval_source` (`request` / `quota`) |
 | `overtime_breakdowns` | Menit per komponen (snapshot tier) |
 
 Kolom yang dihapus atau dihentikan:
