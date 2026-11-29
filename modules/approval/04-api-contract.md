@@ -85,7 +85,7 @@ Pemilik dokumen dan HR reader tetap memakai endpoint modul pemilik.
 
 - `approvals`: semua instance approval dokumen, terbaru dulu (format sama dengan timeline di bawah).
 - `attachments[].url`: URL presigned berumur pendek yang dibuat modul pemilik saat detail disusun — hanya keluar setelah `CanView`, jadi tidak perlu endpoint lampiran terpisah.
-- `detail_path` (opsional): route aplikasi untuk tampilan lebih kaya (payroll run → `/tenants/salary/runs/{id}`). Endpoint modul di baliknya wajib memakai `CanView` untuk jalur approver.
+- `detail_path` (opsional): route aplikasi untuk tampilan lebih kaya (payroll run → `/tenants/payroll/runs/{id}`). Endpoint modul di baliknya wajib memakai `CanView` untuk jalur approver.
 
 ## Timeline dokumen
 

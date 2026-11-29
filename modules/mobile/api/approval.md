@@ -14,6 +14,8 @@ Satu inbox persetujuan lintas modul (cuti, lembur, koreksi absen, payroll run) u
 
 Tanpa paginasi; `data: []` bila tidak ada yang menunggu.
 
+`document_type_label`, judul, dan `fields[].label` mengikuti `Accept-Language` (`id` / `en`, bawaan `en`). Jangan mencocokkan teksnya; gunakan `document_type`.
+
 ```json
 {
   "success": true,
@@ -88,7 +90,7 @@ Tanpa paginasi; `data: []` bila tidak ada yang menunggu.
           { "label": "Gross", "value": "Rp350.000.000" },
           { "label": "Net pay", "value": "Rp312.500.000" }
         ],
-        "link_url": "/tenants/salary/runs/a07…", "link_label": "Open payroll run",
+        "link_url": "/tenants/payroll/runs/a07…", "link_label": "Open payroll run",
         "approve_path": "/api/v1/payroll/runs/a07…/approve",
         "reject_path": "/api/v1/payroll/runs/a07…/reject",
         "timeline_path": "/api/v1/payroll/runs/a07…/approval"
