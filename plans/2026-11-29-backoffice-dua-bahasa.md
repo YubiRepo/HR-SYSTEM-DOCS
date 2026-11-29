@@ -124,7 +124,7 @@ End-to-end di browser:
 - [x] Tahap 6a: frontend payroll (komponen gaji, struktur, jadwal, pajak/BPJS, kompensasi, proses, pembayaran, slip gaji, periode, laporan). `adjustments.vue`, `loans.vue`, `usePayroll` adalah mock tersembunyi: dilewati
 - [x] Tahap 6b: katalog API payroll
 - [x] Tahap 7a: frontend platform (ringkasan, tenant, billing, paket & entitlement, akses, audit, pengaturan)
-- [ ] Tahap 7b: frontend settings perusahaan dan landing
+- [x] Tahap 7b: frontend settings perusahaan, dasbor tenant, dan landing
 - [ ] Tahap 7c: katalog API platform, notification, scheduler
 - [ ] Tahap 8: sisa kecil + lint `no-raw-text`
 - [ ] Tahap 9: dokumentasi
@@ -170,3 +170,6 @@ End-to-end di browser:
 - Keputusan user: halaman tersembunyi (recruitment, performance, mock kehadiran/payroll/core-hr lama, platform `access/index|sessions|clients` dan `health`) tidak diterjemahkan dan dikecualikan dari lint.
 - 7a: kode siklus penagihan diterjemahkan oleh `billingCycleLabel` (kode tak dikenal ditampilkan apa adanya). Alasan bawaan penangguhan, pengakhiran, dan penutupan cabang tersimpan di audit: tetap Inggris. `usePlatformOverview` menyusun label saat memuat, jadi datanya dimuat ulang saat bahasa berganti.
 - 7a belum: nama grup dan uraian izin, serta nama/uraian benefit, berasal dari API (periksa di 7c). Status pengguna di `useAccessUsers` dipakai sebagai nilai logika: dipisah di 7b.
+- 7b: `check-i18n.mjs` menolak `@` yang tidak di-escape (vue-i18n melempar error dan halaman gagal dirender). Status akun di `useAccessUsers` tetap nilai Inggris; tampilannya `platform.acct.*`. `lastLogin` kini timestamp mentah. Nilai bawaan yang tersimpan (`country: 'Indonesia'`, metode `Transfer`) tidak diterjemahkan.
+- Landing memakai `AppLocaleSelect` di footer sebagai pengganti tautan "Bahasa Indonesia".
+- Temuan di luar cakupan: `settings/common-codes` tidak memuat kode saat halaman dibuka langsung (perlu Muat ulang); `loadMyTenants` melempar `NUXT_E1001` saat SSR (ditelan).
