@@ -34,7 +34,7 @@ Submit, Decide, dan Cancel dipanggil modul pemilik **di dalam transaksinya sendi
 | `GET /runs/{id}`, `/runs/{id}/approval` | `payroll:read` (dalam branch scope) atau approver menurut `CanView`. |
 | Inbox & tampilan approver | Ringkasan run + detail (rincian total, catatan penolakan terakhir), `detail_path` ke halaman run. |
 
-`approval_flows`, `approval_steps`, dan `leave_request_approvals` milik leave **tidak dipakai lagi** untuk routing (tabel tidak dihapus; `leave_request_approvals` masih diisi sebagai log lama).
+`approval_flows`, `approval_steps`, dan `leave_request_approvals` milik leave **tidak dipakai lagi** untuk routing (`approval_flows`/`approval_steps` dihapus; `leave_request_approvals` tinggal arsip riwayat lama).
 
 ## Integrasi Attendance (lembur & koreksi)
 

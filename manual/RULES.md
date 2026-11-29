@@ -97,7 +97,7 @@ bawah ini. Semua path relatif terhadap dua repo:
 |---|---|---|---|
 | `employees/` | `app/pages/tenants/employee/**`, `employee.vue` | `useEmployees`, `useEmployeeMovement`, `useMutationRequests`, `useEmployeeFields`, `useEmployeeComponents`, `useEmployeeRecordSections`, `useContracts`, `useOrgUnits`, `usePositions` | `modules/core-hr/**` |
 | `hr-setting/` | `app/pages/tenants/hr-setting/**` | `useOrgUnits`, `usePositions`, `useShifts`, `useSchedules`, `useScheduleGroups`, `useSchedulePatterns`, `useAttendanceRules`, `useHolidays`, `useLeaveTypes`, `usePayComponents`, `usePayrollTaxProfiles`, `useEmployeeFields`, `useTenantBranches` | `modules/core-hr/**`, `modules/attendance/**`, `modules/leave/**`, `modules/payroll/**` |
-| `leave/` | `app/pages/tenants/leave/**` | `useLeaveRequests`, `useLeaveBalances`, `useLeaveTypes`, `useLeaveApprovalFlows`, `useLeaveBalancePreview` | `modules/leave/**` |
+| `leave/` | `app/pages/tenants/leave/**` | `useLeaveRequests`, `useLeaveBalances`, `useLeaveTypes`, `useLeaveBalancePreview` | `modules/leave/**` |
 | `attendance/` | `app/pages/tenants/attendance/**` | `useAttendance*`, `useOvertimeRequests`, `useMachineIntegration`, `useShifts`, `useSchedule*`, `useAttendanceCorrections`, `useAttendanceSummary` | `modules/attendance/**` |
 | `payroll/` | `app/pages/tenants/payroll/**` | `usePayroll`, `usePayrollRuns`, `usePayrollConfig`, `usePayrollProfiles`, `usePayslips`, `usePayComponents` | `modules/payroll/**` |
 | `recruitment/` | `app/pages/tenants/recruitment/**` | `useRecruitment` | `modules/recruitment/**` |

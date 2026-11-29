@@ -194,6 +194,5 @@ Created** atau **Leave Type Updated**; gagal → **Failed to Create Leave Type**
 |---|---|
 | Halaman | `HR-SYSTEM-BACKOFFICE/app/pages/tenants/hr-setting/leave-types.vue` |
 | Composable | `HR-SYSTEM-BACKOFFICE/app/composables/useLeaveTypes.ts` |
-| Composable | `HR-SYSTEM-BACKOFFICE/app/composables/useLeaveApprovalFlows.ts` |
 | Gate menu | `HR-SYSTEM-BACKOFFICE/app/layouts/default.vue` |
 | Modul | [Jenis Cuti](/modules/leave/02-leave-types), [Saldo & Akrual](/modules/leave/03-balance-accrual) |

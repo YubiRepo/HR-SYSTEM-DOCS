@@ -8,7 +8,6 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 
 ```
   leave_types ──< leave_balances >── employees (Core HR)
-  leave_types ──> approval_flows ──< approval_steps
   leave_requests >── employees
       └──< leave_request_approvals
   leave_ledger (riwayat perubahan saldo)
@@ -35,7 +34,6 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 | `requires_document` | boolean | Wajib lampiran |
 | `gender` | enum | `all` / `female` / `male` |
 | `min_tenure_months` | int | Syarat masa kerja |
-| `approval_flow_id` | string (FK) | Alur approval |
 | `is_preset` | boolean | Preset bawaan / custom |
 | `is_active` | boolean | |
 
@@ -73,28 +71,13 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 | `current_step` | int | Step approval berjalan |
 | `requested_by` | string | User id pengaju (karyawan sendiri, atau HR yang mengajukan atas nama karyawan) |
 
-### 2.4 `approval_flows` & `approval_steps`
+### 2.4 Alur approval
 
-> **Tidak dipakai lagi untuk routing (2026-11-10)** — diganti tabel modul [approval](../approval/02-data-model.md). Tabel tidak dihapus; `leave_types.approval_flow_id` masih wajib diisi (otomatis flow default) tetapi diabaikan.
-`approval_flows`
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `id` | string (PK) | |
-| `tenant_id` | string (FK) | |
-| `name` | string | mis. "1 Level Atasan" |
-
-`approval_steps`
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `id` | string (PK) | |
-| `flow_id` | string (FK) | |
-| `step_order` | int | Urutan, wajib 1..N tanpa celah/duplikat |
-| `approver_type` | enum | `manager` (reporting line) / `role`. `position` belum didukung (ditolak saat membuat flow) |
-| `approver_ref` | string (nullable) | Nama role (mis. `hr_admin`) untuk step `role` |
+Dikelola modul [approval](../approval/02-data-model.md). Tabel lama `approval_flows`/`approval_steps` dan kolom `leave_types.approval_flow_id` dihapus oleh migrasi `20261129000002`.
 
 ### 2.5 `leave_request_approvals`
 
-> Masih diisi sebagai log lama setiap approve/reject; sumber kebenaran adalah `approval_actions` (modul approval).
+> Arsip saja: tidak ditulis atau dibaca aplikasi sejak 2026-11-29. Tabel dipertahankan karena berisi keputusan sebelum modul approval ada; sumber kebenaran sekarang `approval_actions`.
 Jejak tiap keputusan approval (audit).
 | Field | Tipe | Keterangan |
 |---|---|---|

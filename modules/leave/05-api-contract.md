@@ -13,8 +13,6 @@ Prefix `/api/v1/leave`. Envelope standar HRMS. Dijaga Entitlement (fitur `leave`
 | GET | `/leave/me/types` | Daftar jenis cuti untuk form pengajuan sendiri (ESS/mobile; isi sama dengan `GET /leave/types`) | `leave:self` |
 | POST | `/leave/types` | Buat jenis (custom) | `leave:config` |
 | PATCH | `/leave/types/{id}` | Ubah jenis/aturan | `leave:config` |
-| GET | `/leave/approval-flows` | Daftar alur approval | `leave:read` |
-| POST | `/leave/approval-flows` | Buat/ubah alur | `leave:config` |
 
 ### Saldo
 | Method | Endpoint | Deskripsi | Izin |

@@ -16,7 +16,6 @@ Setiap jenis cuti punya atribut:
 | `accrual` | upfront / monthly / none | Cara saldo bertambah |
 | `carry_over` | ya / tidak (+ batas) | Sisa dibawa ke tahun depan |
 | `requires_document` | ya / tidak | Perlu lampiran (mis. surat dokter) |
-| `approval_flow_id` | — | Alur approval yang dipakai (lihat `04`) |
 | `gender` | all / female / male | Batasan (mis. melahirkan = female) |
 | `eligibility` | aturan | Syarat (mis. masa kerja ≥ 12 bulan) |
 

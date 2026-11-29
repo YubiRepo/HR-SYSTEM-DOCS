@@ -29,7 +29,7 @@ Setelah valid → masuk alur approval, status `pending`, dan hari yang diajukan 
 
 ## 2. Alur Approval — Configurable per Jenis
 
-> **Diganti (2026-11-10):** routing approval cuti sekarang memakai modul generik [approval](../approval/README.md) — policy per jenis dokumen/jenis cuti, approver di-resolve saat submit dari reporting line Core HR. Isi bagian ini menjelaskan desain lama (`approval_flows`) dan dipertahankan sebagai catatan sejarah.
+> **Diganti (2026-11-10):** routing approval cuti sekarang memakai modul generik [approval](../approval/README.md) — policy per jenis dokumen/jenis cuti, approver di-resolve saat submit dari reporting line Core HR. Isi bagian ini menjelaskan desain lama (`approval_flows`) dan dipertahankan sebagai catatan sejarah; kode, endpoint, dan tabel flow-nya sudah dihapus (2026-11-29).
 
 > **Status implementasi (Okt 2026):** approval saat ini **satu step** (atasan langsung, fallback HR bila tak punya atasan) untuk semua jenis cuti. Tenant hanya di-seed flow "1 Level (Atasan Direct)", tenant lama dipindahkan ke flow itu oleh migrasi `20261016000002`, dan backoffice tidak menampilkan/mengatur flow. Skema & domain tetap mendukung multi-step (contoh di bawah) untuk diaktifkan nanti.
 
