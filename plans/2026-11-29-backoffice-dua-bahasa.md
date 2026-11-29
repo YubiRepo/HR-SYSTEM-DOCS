@@ -123,7 +123,11 @@ End-to-end di browser:
 - [x] Tahap 5c: katalog API attendance dan leave
 - [x] Tahap 6a: frontend payroll (komponen gaji, struktur, jadwal, pajak/BPJS, kompensasi, proses, pembayaran, slip gaji, periode, laporan). `adjustments.vue`, `loans.vue`, `usePayroll` adalah mock tersembunyi: dilewati
 - [x] Tahap 6b: katalog API payroll
-- [ ] Tahap 7 sampai 9
+- [x] Tahap 7a: frontend platform (ringkasan, tenant, billing, paket & entitlement, akses, audit, pengaturan)
+- [ ] Tahap 7b: frontend settings perusahaan dan landing
+- [ ] Tahap 7c: katalog API platform, notification, scheduler
+- [ ] Tahap 8: sisa kecil + lint `no-raw-text`
+- [ ] Tahap 9: dokumentasi
 
 ## Koreksi saat implementasi
 
@@ -163,3 +167,6 @@ End-to-end di browser:
 - Tautan persetujuan proses payroll diperbaiki ke `/tenants/payroll/runs/…`.
 - Inbox persetujuan: jenis dokumen diterjemahkan di frontend dari `document_type`; label, judul, dan nilai status di API (`approval/interfaces/http/localize.go`, kamus sendiri). Tes memastikan setiap label gateway punya terjemahan.
 - Form login tidak lagi terisi kredensial admin bawaan.
+- Keputusan user: halaman tersembunyi (recruitment, performance, mock kehadiran/payroll/core-hr lama, platform `access/index|sessions|clients` dan `health`) tidak diterjemahkan dan dikecualikan dari lint.
+- 7a: kode siklus penagihan diterjemahkan oleh `billingCycleLabel` (kode tak dikenal ditampilkan apa adanya). Alasan bawaan penangguhan, pengakhiran, dan penutupan cabang tersimpan di audit: tetap Inggris. `usePlatformOverview` menyusun label saat memuat, jadi datanya dimuat ulang saat bahasa berganti.
+- 7a belum: nama grup dan uraian izin, serta nama/uraian benefit, berasal dari API (periksa di 7c). Status pengguna di `useAccessUsers` dipakai sebagai nilai logika: dipisah di 7b.
