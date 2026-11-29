@@ -125,7 +125,7 @@ End-to-end di browser:
 - [x] Tahap 6b: katalog API payroll
 - [x] Tahap 7a: frontend platform (ringkasan, tenant, billing, paket & entitlement, akses, audit, pengaturan)
 - [x] Tahap 7b: frontend settings perusahaan, dasbor tenant, dan landing
-- [ ] Tahap 7c: katalog API platform, notification, scheduler
+- [x] Tahap 7c: katalog API platform, notification, scheduler; katalog izin; pesan sukses
 - [ ] Tahap 8: sisa kecil + lint `no-raw-text`
 - [ ] Tahap 9: dokumentasi
 
@@ -149,7 +149,7 @@ End-to-end di browser:
 - API: argumen pesan yang ikut diterjemahkan dibungkus `i18n.Text` (mis. nama jenis baris mutasi); argumen biasa adalah data dan dibiarkan.
 - `AppError.Message` wajib tetap Inggris: impor karyawan mencocokkan isinya (`describe` di bulk/command). Dikunci di `kernel/errors_test.go`.
 - Tes katalog menemukan sendiri fungsi pembantu yang meneruskan parameter sebagai pesan, dan membandingkan verb format kedua bahasa.
-- Belum diterjemahkan di API: pesan sukses (`gin.H{"message": …}` di auth) dan hasil per baris impor.
+- Belum diterjemahkan di API: hasil per baris impor.
 - Pesan 5xx umum dalam bahasa Indonesia hanya untuk kode `INTERNAL_ERROR` (awalnya semua 5xx).
 - 24 kode error yang tidak ada di `httperror.statusByCode` (dibalas 500) sudah dipetakan; `status_map_test.go` mencegah terulang.
 - Catatan yang disimpan ke API (mis. "Approved via Quick Action Overview") adalah data audit: tidak diterjemahkan.
@@ -172,4 +172,6 @@ End-to-end di browser:
 - 7a belum: nama grup dan uraian izin, serta nama/uraian benefit, berasal dari API (periksa di 7c). Status pengguna di `useAccessUsers` dipakai sebagai nilai logika: dipisah di 7b.
 - 7b: `check-i18n.mjs` menolak `@` yang tidak di-escape (vue-i18n melempar error dan halaman gagal dirender). Status akun di `useAccessUsers` tetap nilai Inggris; tampilannya `platform.acct.*`. `lastLogin` kini timestamp mentah. Nilai bawaan yang tersimpan (`country: 'Indonesia'`, metode `Transfer`) tidak diterjemahkan.
 - Landing memakai `AppLocaleSelect` di footer sebagai pengganti tautan "Bahasa Indonesia".
-- Temuan di luar cakupan: `settings/common-codes` tidak memuat kode saat halaman dibuka langsung (perlu Muat ulang); `loadMyTenants` melempar `NUXT_E1001` saat SSR (ditelan).
+- `settings/common-codes` saat dibuka langsung dan `NUXT_E1001` pada `loadMyTenants` sudah diperbaiki.
+- 7c: tes cakupan kini menjaga seluruh `internal/modules`, termasuk modul baru. Nama grup dan uraian izin diterjemahkan di `auth/interfaces/http/role/localize.go`. Nama dan uraian benefit adalah data di database (dapat diubah staf platform): tidak diterjemahkan.
+- Temuan di luar cakupan: hydration mismatch pada grup menu sidebar yang dapat dilipat (atribut `hidden`), tidak terkait bahasa.
