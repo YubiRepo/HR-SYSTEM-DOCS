@@ -110,8 +110,9 @@ ubah jenis cuti butuh `leave:config`
 
 ## Modal Add Custom Leave Type / Edit Leave Type Policy
 
-Deskripsi: *"Configure eligibility, quota, accrual, and carry-over for this
-leave policy."*
+Deskripsi: *"Set who can request this leave and how many days they get."*
+
+Form menampilkan pengaturan umum. Aturan lain ada di **Advanced**, tertutup saat form dibuka; badge *n active* menunjukkan jumlah aturan yang dipakai. Isi Advanced: **Period Basis**, **Prorate the first period**, batas carry-over, **Leave Advance**, dan **When an Employee Leaves**. Dua yang terakhir butuh kuota; tanpa kuota nilainya dikosongkan saat disimpan.
 
 | Field | Tipe | Wajib | Catatan | Contoh |
 |---|---|---|---|---|
@@ -120,13 +121,20 @@ leave policy."*
 | **Paid** | centang | — | *Counted as paid leave*. Default tercentang | Ya |
 | **Requires Document** | centang | — | *Supporting file needed* — karyawan wajib melampirkan bukti (mis. surat dokter) | Tidak |
 | **Active** | centang | — | *Can be requested*. Hanya muncul saat edit | Ya |
-| **Carry-Over at Period End** | pilihan | Tidak | **None (leftover expires)**, **Full (carry everything over)**, **Limited (up to a maximum)**. Default None | Limited (up to a maximum) |
+| **Unused Days at Period End** | pilihan | Tidak | **Expire**, **Carry over all**, **Carry over up to a limit**. Default Expire | Carry over up to a limit |
 | **Max Carry-Over Days** | angka | Ya bila Limited | Minimal 0. Hanya muncul untuk **Limited** | 6 |
-| **Use Carried Days By (MM-DD)** | teks | Tidak | Placeholder *e.g. 03-31 (optional)*. Muncul bila carry-over bukan None. Keterangan: *"Recorded on the policy; carried days don't expire automatically yet."* | 03-31 |
+| **Use Carried Days By (MM-DD)** | teks | Tidak | Placeholder *e.g. 03-31 (optional)*. Muncul bila carry-over bukan None. Keterangan: *"Carried days not used by this date expire. Applies to days carried over from now on."* | 03-31 |
 | **Quota (Days)** | angka | Tidak | Placeholder *Blank = unlimited*. Default 12 | 12 |
 | **Minimum Tenure (Months)** | angka | Tidak | Masa kerja minimal sebelum karyawan berhak. Default 0 | 12 |
-| **Balance Accrual Mode** | pilihan | Tidak | **Upfront (Start of Period)**, **Monthly (quota ÷ 12, credited each month)**, **None (No Accrual)**. Default Upfront. Saat edit: *"Applies to balances opened after saving; balances already running keep their current accrual."* | Upfront (Start of Period) |
-| **Target Gender (Eligibility)** | pilihan | Tidak | **All Employees**, **Female Only**, **Male Only** | All Employees |
+| **Quota Is Given** | pilihan | Tidak | **All at once**, **Monthly (quota ÷ 12)**, **All at once (event-based)**. Default All at once. Saldo yang sudah berjalan tidak berubah | All at once |
+| **Carried Days Last (Months)** | angka 1–12 | Tidak | Menggantikan *Use Carried Days By* untuk Work Anniversary/Hybrid. Kosong = sepanjang periode | 3 |
+| **Prorate the first period** | centang | — | Periode pertama karyawan eligible hanya mendapat sisa bulan. Default mati | Tidak |
+| **Pay out unused days** | centang | — | Sisa cuti dilaporkan ke payroll saat karyawan keluar | Ya |
+| **Count only the months worked** | centang | — | Saat karyawan keluar, jatah Upfront dihitung per bulan kerja. Default mati; cek peraturan perusahaan dulu | Tidak |
+| **Leave Advance** | centang | — | **From later months**, **From the next period**, **Before minimum tenure** | Tidak |
+| **Maximum Days Owed** | angka | Ya bila advance aktif | Batas hutang cuti | 3 |
+| **Period Basis** | pilihan | Tidak | **Calendar Year**, **Work Anniversary**, **Hybrid (anniversary first, then calendar)**. Default Calendar Year. Terkunci setelah ada saldo | Calendar Year |
+| **Who Can Request** | pilihan | Tidak | **All Employees**, **Female Only**, **Male Only** | All Employees |
 
 Tombol: **Cancel** / **Save Leave Policy**. Berhasil → toast **Leave Type
 Created** atau **Leave Type Updated**; gagal → **Failed to Create Leave Type** /
@@ -141,6 +149,8 @@ Created** atau **Leave Type Updated**; gagal → **Failed to Create Leave Type**
 | Carry-over Limited tanpa batas | **Max Carry-Over Required** — *Limited carry-over needs a maximum number of days (0 or more).* |
 | Format tanggal salah | **Invalid Expiry Date** — *Use MM-DD, e.g. 03-31 for 31 March.* |
 
+Tombol **Rollover Settings** berisi **Automatic Anniversary Rollover**: menutup otomatis periode Work Anniversary/Hybrid yang sudah berakhir. Default mati.
+
 ## Arti Setiap Pengaturan bagi Karyawan
 
 | Pengaturan | Dampak |
@@ -151,7 +161,7 @@ Created** atau **Leave Type Updated**; gagal → **Failed to Create Leave Type**
 | **None** | Tidak ada akrual bertahap; jatah penuh tersedia sejak saldo dibuka (untuk cuti per kejadian) |
 | **Minimum Tenure (Months)** | Karyawan baru berhak setelah masa kerjanya mencapai angka ini. Contoh: Upfront + 12 bulan → belum ada jatah di bulan 1–11, genap 12 bulan langsung dapat 12 hari |
 | **Carry-Over** | Sisa saldo akhir periode: **None** hangus, **Full** dibawa semua, **Limited** dibawa maksimal sesuai **Max Carry-Over Days** |
-| **Use Carried Days By** | Batas pemakaian sisa yang dibawa; saat ini hanya dicatat, sisa **belum** hangus otomatis |
+| **Use Carried Days By** | Batas pemakaian sisa yang dibawa; setelah tanggal ini sisanya hangus (berlaku untuk carry-over baru) |
 | **Paid** | Menentukan apakah hari cuti dibayar atau dipotong saat penggajian |
 | **Target Gender** | Hanya karyawan dengan gender tersebut yang bisa mengajukan, mis. Cuti Melahirkan untuk perempuan |
 

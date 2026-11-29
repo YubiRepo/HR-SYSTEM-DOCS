@@ -44,7 +44,7 @@ Model data konseptual (stack-agnostic). Entitas `users` & `tenants` dimiliki mod
 | `email` | string | Email kerja |
 | `phone` | string (nullable) | Telepon |
 | `birth_date` | date (nullable) | Tanggal lahir |
-| `gender` | enum (nullable) | `male` / `female` |
+| `gender` | enum | `male` / `female`. Wajib saat membuat dan tidak bisa dikosongkan; data lama bisa kosong |
 | `marital_status` | enum (nullable) | Untuk PTKP (lajang/kawin/…) |
 | `address` | json (nullable) | `{line1, line2, region_code, postal_code, province_name, city_name, district_name, village_name}` — `region_code` divalidasi ke sumber wilayah saat disimpan; nama tiap level ikut disimpan (lihat §2.7 wilayah) |
 | `bank_account` | json (nullable) | Rekening (bank, no rek, nama) — untuk transfer gaji |

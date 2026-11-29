@@ -1,6 +1,6 @@
 # 08 · Rencana Implementasi `period_basis` (Anniversary/Hybrid)
 
-> **Status:** Rencana disetujui (2026-09-17), belum diimplementasikan. Dokumen ini adalah rujukan teknis untuk saat implementasi dikerjakan — bukan implementasi itu sendiri.
+> **Status:** Diimplementasikan (2026-11-29, migrasi `20261129000003`). Perbedaan dari rencana: **semua** jenis cuti lama (bukan hanya preset) menjadi `calendar`, `period_basis` terkunci setelah ada saldo, saldo per pengajuan disimpan di `leave_request_allocations`, job jalan per jam menurut zona waktu karyawan, toggle menyala otomatis saat jenis anniversary/hybrid pertama dibuat, dan toggle ada di tombol **Rollover Settings**.
 
 ---
 

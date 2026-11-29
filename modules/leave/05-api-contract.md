@@ -22,6 +22,9 @@ Prefix `/api/v1/leave`. Envelope standar HRMS. Dijaga Entitlement (fitur `leave`
 | GET | `/leave/balances` | Saldo (filter karyawan/jenis) | `leave:read` |
 | GET | `/leave/balances/preview?employee_id=&type_code=&date=` | Sama seperti di atas, untuk karyawan tertentu | `leave:read` |
 | POST | `/leave/balances/adjust` | Penyesuaian saldo manual (HR) | `leave:config` |
+| GET/POST | `/leave/settings` | Pengaturan rollover otomatis (`auto_rollover_enabled`) | `leave:read` / `leave:config` |
+| GET | `/leave/me/today` | Tanggal lokal karyawan | `leave:self` |
+| POST | `/leave/requests/{id}/keep-days` | Pertahankan hari yang gagal dihitung ulang | `leave:config` |
 | POST | `/leave/balances/rollover` | Proses carry-over periode | `leave:config` |
 
 ### Pengajuan & Approval
@@ -108,6 +111,14 @@ Menyetujui step yang sedang berjalan. Bila masih ada step berikutnya → lanjut;
 ```
 
 ---
+
+> **Preview saldo** (`date`, `date_to`, `half_day`): menambah `eligible`, `eligible_on`, `max_days`, `advance_available`, `request_days`, `request_days_in_period`. Saldo menambah `debt`, `debt_in`, `closed`, `today`.
+>
+> **Batal:** `POST /leave/requests/{id}/cancel` menerima cuti approved (hanya `leave:config`, `note` wajib, ditolak `PAYROLL_PERIOD_LOCKED`). `GET /leave/me/balance` tanpa `period` hanya berisi periode terbuka.
+>
+> **Rollover** mengembalikan `{balances, skipped}`; `skipped` = periode belum lewat atau karyawan sudah keluar. `409 LEAVE_PERIOD_CLOSED`: saldo periode itu sudah ditutup.
+
+> **PATCH `/leave/types/{id}`:** `quota_days: null` menghapus kuota (field tidak dikirim = tidak diubah). `code` tidak bisa diubah, dan `period_basis` tidak bisa diubah setelah ada saldo. Response pengajuan dan kalender cuti memuat `paid`; response saldo memuat `carried_expires_on`.
 
 ## 5. POST /leave/balances/rollover
 Memproses carry-over akhir periode (job otomatis / manual HR).

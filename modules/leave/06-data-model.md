@@ -27,13 +27,19 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 | `paid` | boolean | Berbayar / tidak |
 | `quota_days` | int (nullable) | Jatah; null = tanpa jatah tetap |
 | `accrual` | enum | `upfront` / `monthly` / `none` |
-| `period_basis` | enum | `anniversary` / `calendar` / `hybrid` (default hybrid) |
+| `period_basis` | enum | `anniversary` / `calendar` / `hybrid` (default calendar); terkunci begitu jenis cuti punya saldo |
 | `carry_over` | enum | `none` / `full` / `limited` |
 | `carry_over_max` | int (nullable) | Batas carry-over |
-| `carry_over_expiry` | string (nullable) | Kedaluwarsa (mis. `03-31`) |
+| `carry_over_expiry` | string (nullable) | Hari carry-over tidak bisa dipakai setelah tanggal ini (mis. `03-31`) |
 | `requires_document` | boolean | Wajib lampiran |
 | `gender` | enum | `all` / `female` / `male` |
 | `min_tenure_months` | int | Syarat masa kerja |
+| `carry_over_expiry_months` | int (nullable) | Khusus anniversary/hybrid: carry-over berlaku N bulan (1–12) sejak periode mulai |
+| `prorate_first_period` | boolean | Periode pertama karyawan eligible hanya mendapat bagian sisa tahun |
+| `advance_month`, `advance_period`, `advance_before_tenure` | boolean | Sumber hutang cuti yang diizinkan |
+| `max_advance_days` | int | Batas hutang; wajib > 0 bila salah satu sumber aktif |
+| `prorate_on_exit` | boolean | Saat keluar, jatah `upfront` dihitung per bulan kerja |
+| `encashable` | boolean | Sisa dilaporkan ke payroll saat karyawan keluar |
 | `is_preset` | boolean | Preset bawaan / custom |
 | `is_active` | boolean | |
 
@@ -51,6 +57,12 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 | `used` | number (5,1) | Terpakai |
 | `pending` | number (5,1) | Diajukan belum disetujui (reservasi) |
 | `carried_in` | number (5,1) | Dari carry-over periode lalu |
+| `carried_used` | number (5,1) | Bagian used+pending yang diambil dari `carried_in` |
+| `carried_expires_on` | date (nullable) | Tanggal terakhir `carried_in` bisa dipakai |
+| `period_start`, `period_end` | date | Batas periode; key: `2026`, `annv:2026-03-01`, atau `stub:2027` |
+| `eligible_on` | date (nullable) | Tanggal memenuhi masa kerja; sebelum itu tidak ada jatah. Null = saldo lama |
+| `debt_in` | number (5,1) | Hutang dari periode sebelumnya, dilunasi dari jatah periode ini |
+| `debt_out`, `carried_out` | number (5,1) | Hutang / sisa yang diteruskan saat periode ditutup |
 | `rolled_over_at` | timestamp (nullable) | Diisi saat periode ini ditutup oleh rollover; rollover kedua kali di-skip (idempotent) |
 
 **Indeks:** `(tenant_id, employee_id, type_id, period)` unik. `balance` = accrued + carried_in − used − pending (dihitung), dengan accrued = bagian `quota` yang sudah terkumpul (penuh untuk upfront/none, `quota/12` per bulan untuk monthly) + `adjusted`. Baris saldo hanya ada untuk jenis cuti yang punya kuota.
@@ -66,10 +78,41 @@ Entitas milik modul Leave. `employees` dirujuk dari Core HR.
 | `days` | number (5,1) | Jumlah hari kerja (Sen–Jum); 0,5 untuk cuti setengah hari |
 | `reason` | string | |
 | `document_ref` | string (nullable) | Lampiran |
-| `balance_id` | string (FK, nullable) | Saldo yang direservasi saat submit; approve/reject/cancel menyelesaikan reservasi di baris ini. Null untuk jenis cuti tanpa kuota |
+| `advance_days` | number (5,1) | Bagian `days` yang dipinjam dari jatah mendatang |
+| `days_estimated` | boolean | Dihitung sebelum jadwal rotasi dibuat |
+| `days_review` | enum (nullable) | Alasan gagal dihitung ulang, menunggu keputusan HR |
+| `cancel_note`, `cancelled_by` | | Alasan dan pelaku pembatalan |
+| `paid` | boolean | Snapshot `leave_types.paid` saat submit; dipakai payroll/attendance |
 | `status` | enum | `pending`, `approved`, `rejected`, `cancelled` (`draft` belum dipakai) |
 | `current_step` | int | Step approval berjalan |
 | `requested_by` | string | User id pengaju (karyawan sendiri, atau HR yang mengajukan atas nama karyawan) |
+
+#### `leave_request_allocations`
+Saldo yang direservasi saat submit. Cuti yang melewati batas periode punya lebih dari satu baris; approve/reject/cancel menyelesaikan tiap baris.
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `request_id`, `balance_id` | string (PK, FK) | |
+| `days` | number (5,1) | Hari dari saldo ini |
+| `carried_days` | number (5,1) | Bagian `days` yang diambil dari carry-over |
+
+#### `leave_type_rule_history`
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `type_id`, `valid_before` | PK | Periode yang mulai sebelum tanggal ini memakai aturan di baris ini |
+| `min_tenure_months`, `prorate_first_period` | | Aturan lama |
+
+#### `leave_request_days`
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `request_id`, `date` | PK | Hari kerja cuti, tetap sejak submit |
+| `days` | number | 1 atau 0,5 |
+
+#### `leave_settings`
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `tenant_id` | string (PK) | |
+| `auto_rollover_enabled` | boolean | Rollover otomatis harian untuk anniversary/hybrid (default mati) |
 
 ### 2.4 Alur approval
 
@@ -97,7 +140,7 @@ Riwayat perubahan saldo (auditable).
 | `employee_id` | string (FK) | |
 | `type_id` | string (FK) | |
 | `change` | number (5,1) | Bertanda dari sisi karyawan: `used`/`expired` negatif, `carry_over` positif, `adjustment` sesuai tanda penyesuaian |
-| `reason` | enum | `accrual`, `used`, `carry_over`, `expired`, `adjustment`, `encashment` |
+| `reason` | enum | `accrual`, `used`, `carry_over`, `expired`, `adjustment`, `encashment`, `debt_carried`, `cancelled` |
 | `ref_id` | string (nullable) | Rujuk request/proses |
 | `created_at` | timestamp | |
 

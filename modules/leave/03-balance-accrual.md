@@ -137,10 +137,49 @@ Dijalankan otomatis oleh sistem (background job) + dapat dipicu manual HR.
 - Idempoten — setiap saldo yang sudah ditutup diberi `rolled_over_at`; menjalankan ulang tidak membawa sisa dua kali.
 - Hanya `carried_in` periode baru yang ditambah; `quota` periode baru tidak ditimpa (adjustment HR yang sudah ada tetap).
 - Reservasi `pending` yang belum diputus tetap dihitung terpakai saat menghitung sisa.
-- Kedaluwarsa carry-over (`carry_over_expiry`) baru disimpan, belum ditegakkan.
+- Kedaluwarsa carry-over ditegakkan: hari carry-over dipakai lebih dulu, dan sisanya tidak tersedia untuk tanggal cuti setelah batas. Hari yang hangus dicatat di ledger saat periode ditutup. Carry-over dari sebelum 2026-11-29 tidak punya batas.
+- Endpoint ini hanya untuk jenis `calendar`; `anniversary`/`hybrid` ditutup job harian bila tenant mengaktifkannya (`/leave/settings`).
+- Cuti yang melewati batas periode memotong saldo tiap periode sesuai hari yang jatuh di dalamnya.
 
 ---
 
 ## 8. Saldo per Jenis, Bukan Global
 
 Tiap jenis cuti punya saldo terpisah — cuti tahunan habis tidak memengaruhi cuti sakit. Pengecualian: jenis tertentu bisa berbagi pool bila dikonfigurasi (jarang).
+
+---
+
+## 9. Eligible, Prorata, dan Hutang Cuti
+
+**Eligible.** Jatah baru ada sejak tanggal masa kerja minimum terpenuhi. Periode yang seluruhnya sebelum tanggal itu berjatah 0. Di periode pertama eligible:
+- `prorate_first_period = false`: jatah penuh.
+- `prorate_first_period = true`: `jatah × bulan tersisa / 12`, bulan eligible dihitung penuh, dibulatkan turun ke 0,5.
+
+| Masuk 1 Mar 2026, tenure 12, kuota 12 | 2026 | 2027 |
+|---|---|---|
+| calendar | 0 | 12 mulai 1 Mar |
+| calendar + prorata | 0 | 10 mulai 1 Mar |
+| anniversary | 0 | 12 (1 Mar 2027 – 29 Feb 2028) |
+| hybrid | 0 | 10 (stub) |
+
+**Hutang cuti (advance).** Per jenis cuti, karyawan boleh meminjam jatah mendatang sampai `max_advance_days`:
+
+| Sumber | Yang dipinjam |
+|---|---|
+| `advance_month` | Jatah `monthly` yang belum terkumpul di periode ini |
+| `advance_period` | Jatah periode berikutnya, dikurangi yang sudah dipesan di sana |
+| `advance_before_tenure` | Jatah pertama saat eligible. Hanya melewati syarat masa kerja, bukan gender |
+
+- Hutang = hari yang **sudah diambil** melebihi jatah yang terkumpul pada suatu tanggal. Cuti yang dipesan untuk tanggal nanti bukan hutang.
+- Lunas otomatis dari akrual berikutnya. Yang tersisa di akhir periode pindah ke `debt_in` periode berikutnya. Sebelum periode ditutup, periode baru sudah memperhitungkannya.
+- Hari yang kembali (ditolak/dibatalkan) ke periode yang sudah ditutup diteruskan: melunasi hutang dulu, lalu carry-over sesuai kebijakan, sisanya hangus.
+
+**Hari cuti** dihitung dari jadwal kerja karyawan tanpa hari libur (libur cabang ikut); duty call tetap dihitung. Belum ada jadwal: Senin–Jumat.
+
+**Zona waktu.** "Hari ini" memakai zona waktu cabang, lalu tenant, lalu default platform. Job rollover jalan tiap jam dan menutup saldo hanya setelah periodenya lewat pada tanggal lokal karyawan. Bila zona waktu gagal dibaca, saldo dilewati dan dicoba lagi jam berikutnya. Karyawan yang sudah keluar tidak di-rollover.
+
+**Saat keluar.** Payroll menerima `leave_debt_days` dan `leave_unused_days` (jenis `encashable`) di periode yang memuat tanggal keluar, dihitung per hari kerja terakhir. Settlement dibayar sekali: run reguler/final lain yang slip-nya *ok* dan sudah memuatnya membuat run ini bernilai 0, dan THR/bonus selalu 0. Karyawan yang telat dicatat keluar dibayar lewat run Final untuk bulan keluarnya. Cuti `upfront` yang dipakai penuh lalu keluar bukan hutang, kecuali `prorate_on_exit` aktif: jatah dihitung sampai bulan hari kerja terakhir (adjustment HR tidak ikut dipotong).
+
+**Perubahan aturan.** Perubahan masa kerja minimum atau prorata berlaku untuk periode yang belum mulai dan belum dibuka siapa pun, sama untuk semua karyawan. Jenis cuti yang belum punya saldo langsung berubah.
+
+**Jadwal rotasi belum dibuat.** Hari dihitung Senin–Jumat dan ditandai estimasi. Job per jam menghitung ulang setelah jadwalnya lengkap, lalu memberi tahu karyawan dan HR. Bila saldo kurang, periode saldo tertutup, periode payroll terkunci, tidak ada hari kerja, atau hutang cuti yang sudah disetujui bertambah, harinya tidak diubah dan HR memutuskan (`keep-days`, tolak, atau batalkan).
