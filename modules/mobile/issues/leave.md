@@ -38,6 +38,7 @@ Perubahan modul **Leave** dari backend yang perlu disesuaikan aplikasi mobile. K
   - [ ] Pakai `GET /leave/me/today` untuk tanggal hari ini.
   - [ ] Buang `approval_flow_id` dari model jenis cuti.
   - [ ] Tangani `409 LEAVE_PERIOD_CLOSED`.
+- **Mobile (30 Nov 2026, hr_app `34b581b`):** semua checklist dikerjakan — key saldo `type_id` + `period` (label tidak di-parse sebagai tahun), saldo negatif tampil sebagai hutang cuti, sisa periode lalu + batas tanggalnya; jumlah hari, kecukupan (`request_days_in_period` ≤ `max_days`), pinjaman, perkiraan, dan `eligible` diambil dari preview (`date`, `date_to`, `half_day`); hitungan Senin–Jumat & cek masa kerja di app dihapus; `GET /leave/me/today`; `approval_flow_id` tidak dipakai; `LEAVE_PERIOD_CLOSED` ditangani. **Siap dirilis bersama API.**
 
 ### LEAVE-2
 **Perilaku berubah: cuti approved bisa dibatalkan HR dan `days` bisa dihitung ulang** · P2 · `Done` (BE) — mobile perlu menyesuaikan
@@ -59,3 +60,4 @@ Perubahan modul **Leave** dari backend yang perlu disesuaikan aplikasi mobile. K
   - [ ] Jangan menyimpan `days` permanen di cache; muat ulang setelah `leave.days_recounted`.
   - [ ] Tampilkan `advance_days` dan tanda perkiraan di detail ajuan.
   - [ ] Tambahkan routing kedua notifikasi baru.
+- **Mobile (30 Nov 2026, hr_app `34b581b`):** detail ajuan menampilkan `cancel_note` ("Dibatalkan HR", juga setelah approved), tanda perkiraan, `advance_days`, tidak dibayar, dan `days_review`; data ajuan selalu dimuat ulang dari server; `leave.days_recounted` / `leave.cancelled_by_hr` membuka detail, `leave.days_review` cukup inbox.

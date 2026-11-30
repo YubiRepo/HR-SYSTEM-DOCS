@@ -56,3 +56,4 @@ Kekurangan endpoint modul **Core HR** di [API docs](../api/README.md) yang ditem
 - **Yang perlu dikerjakan di app:**
   - [ ] Hapus pilihan kosong di form biodata; kirim `male` / `female`, atau jangan sertakan field-nya.
   - [ ] Bila app punya fitur tambah karyawan (`POST /core-hr/employees`), wajibkan gender.
+- **Mobile (30 Nov 2026):** tidak perlu perubahan — form biodata hanya mengirim field yang berubah dan tidak pernah mengirim `gender: ""`; pilihan gender hanya `male` / `female`. App tidak punya fitur tambah karyawan.

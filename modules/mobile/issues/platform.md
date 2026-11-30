@@ -56,3 +56,4 @@ Temuan modul **Platform / Entitlement** saat integrasi aplikasi mobile. Dicek ke
   - [ ] Di inbox approval cocokkan `document_type`, bukan label.
   - [ ] `401 INVALID_SELECTION_TOKEN` (pilih tenant) → kembali ke login, jangan memicu refresh token.
   - [ ] Cek logika retry yang bergantung pada `500`.
+- **Mobile (30 Nov 2026, hr_app `364b2e3`):** `Accept-Language` sudah dikirim di setiap request (`id-ID` / `en-US` sesuai bahasa app); logika memakai `error.code`; inbox approval dicocokkan lewat `document_type`; `401` dari `/auth/select-tenant` kini kembali ke login tanpa refresh token; tidak ada retry yang bergantung pada `500`.
