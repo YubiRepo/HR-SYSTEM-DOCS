@@ -196,7 +196,9 @@ Untuk resource server memeriksa token opaque / status revocation.
 ```json
 { "identifier": "budi@example.com", "tenant_id": "tenant_01H8..." }
 ```
-**Response `202 Accepted`** — selalu balas sukses walau identifier tak terdaftar (cegah user enumeration). Bila akun ada dan punya email, dikirim email berisi tautan `BACKOFFICE_URL/auth/reset-password?token=<reset_token>` (berlaku `RESET_TOKEN_TTL_SECONDS`, sekali pakai). Halaman itu memanggil `POST /auth/password/reset`. Tautan yang sama juga dipakai untuk kirim ulang undangan aktivasi akun.
+**Response `202 Accepted`** — selalu balas sukses walau identifier tak terdaftar (cegah user enumeration). Bila akun ada dan punya email, dikirim email berisi tautan `BACKOFFICE_URL/auth/reset-password?token=<reset_token>` (berlaku `RESET_TOKEN_TTL_SECONDS`, sekali pakai). Halaman itu memanggil `POST /auth/password/reset`. 
+
+**Email aktivasi akun baru.** `POST /auth/users`, `POST /core-hr/employees` dan `POST /core-hr/employees/{id}/account` menerima `send_invitation` (opsional, default `true`) dan mengembalikan `invitation_sent`. Akun baru langsung `active` dengan email belum terverifikasi dan bisa login memakai `temp_password`. Email berisi tautan `/auth/reset-password?token=…&mode=activation` (berlaku `ACTIVATION_TOKEN_TTL_SECONDS`, default 3 hari, sekali pakai). Kirim ulang: `POST /auth/users/{id}/invitation/resend`; tautan lama menjadi tidak berlaku.
 
 ---
 
@@ -206,7 +208,7 @@ Untuk resource server memeriksa token opaque / status revocation.
 ```json
 { "reset_token": "prt_01H8...", "new_password": "••••••••" }
 ```
-**Response `200 OK`** — password diperbarui; seluruh sesi aktif dicabut.
+**Response `200 OK`** — password diperbarui; email ditandai terverifikasi; seluruh sesi aktif dicabut. Menerima token reset maupun token aktivasi.
 
 **Error:** `400 INVALID_TOKEN`, `422 WEAK_PASSWORD`.
 

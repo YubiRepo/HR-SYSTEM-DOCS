@@ -25,7 +25,7 @@ Konsumen bercabang berdasarkan `code` (stabil), bukan `message` (bisa berubah/te
 | `INVALID_CREDENTIALS` | 401 | Email/password salah | Pesan seragam (anti-enumeration) |
 | `ACCOUNT_LOCKED` | 423 | Akun terkunci karena terlalu banyak percobaan | Sertakan info cooldown bila perlu |
 | `ACCOUNT_DISABLED` | 403 | Akun dinonaktifkan admin | |
-| `EMAIL_NOT_VERIFIED` | 403 | Email belum diverifikasi | |
+| `EMAIL_NOT_VERIFIED` | 403 | Email belum diverifikasi dan akun masih `pending` | Akun `active` boleh login sebelum verifikasi |
 | `TENANT_SUSPENDED` | 403 | Tenant tidak aktif | |
 
 ---
