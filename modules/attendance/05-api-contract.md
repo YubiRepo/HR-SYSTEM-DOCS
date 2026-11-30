@@ -58,6 +58,7 @@ Prefix `/api/v1/attendance`. Envelope standar HRMS. Dijaga Entitlement (fitur `a
 | POST | `/attendance/overtime/{id}/cancel` | Batalkan atas nama karyawan (HR), dibatasi cabang | `attendance:write` |
 | — | `/attendance/overtime-rules…`, `/attendance/overtime/transactions…` | Overtime rule & transaksi — lihat [13 §9](./13-overtime-management.md#9-api) | |
 | GET | `/attendance/summary` | Rekap periode (untuk Payroll) | `attendance:read` |
+| GET | `/attendance/daily-stats` | Jumlah record per tanggal (`date_from`, `date_to` wajib, maks. 92 hari; opsional `branch_id`): `on_time`, `late`, `other` (masuk di hari libur), `absent`, `incomplete` | `attendance:read` |
 
 ---
 
