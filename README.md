@@ -32,6 +32,7 @@ npm run docs:build
 
 | Lokasi | Isi |
 |---|---|
+| [`issues/`](./issues/) | Celah dan masalah lintas modul yang belum dikerjakan |
 | [`business/`](./business/) | BRD dan model bisnis HRMS |
 | [`architectures/`](./architectures/) | Arsitektur modul, tenancy, dan API response |
 | [`modules/auth/`](./modules/auth/) | Authentication, token, client, keamanan, dan konfigurasi |
