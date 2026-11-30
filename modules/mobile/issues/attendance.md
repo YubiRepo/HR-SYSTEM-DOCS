@@ -219,6 +219,7 @@ Bila `/me/rules` tersedia, app cukup memanggil endpoint itu; `/me/geofence` bole
 - **Data lama:** SPL dari Overtime Order tidak dimigrasikan dan tidak tampil lagi.
 - **Yang perlu dikerjakan di app:** hapus tab SPL dan pemanggilan `/me/overtime-orders`; tampilkan nomor SPL + tombol PDF di daftar lembur; sembunyikan Batal untuk item SPL; sesuaikan routing notifikasi.
 - **Rilis:** tidak ada endpoint kompatibilitas, jadi tab SPL di versi app lama mendapat `404` begitu API naik. Koordinasikan waktu rilis dengan backend. Catatan perubahan lengkap: [plans/2026-11-29](../../../plans/2026-11-29-spl-bulk-overtime-request.md).
+- **Mobile (30 Nov 2026, hr_app `7d58fd4`):** tab SPL dan `/me/overtime-orders` dihapus; SPL tampil di daftar lembur (nomor, judul, tombol PDF `/me/overtime-batches/{id}/pdf`, tanpa tombol Batal); Kelola SPL memakai `/attendance/overtime-batches` (langsung terbit, tanpa draft/issue/hapus); error `OVERTIME_BATCH_*` dipetakan; notifikasi `overtime_order` lama membuka daftar lembur. **Siap dirilis bersama API.**
 
 ### ATT-12
 **Hasil lembur ada di daily record** · P3 · `Done` (BE) — opsional di mobile
@@ -231,3 +232,4 @@ Bila `/me/rules` tersedia, app cukup memanggil endpoint itu; `/me/geofence` bole
 - **Tidak breaking:** `GET /attendance/me/overtime/transactions` tetap ada, tetapi deprecated. Item `NOT_REALIZED` baru tidak lagi dibuat, dan yang lama hilang saat harinya dihitung ulang.
 - **Waktu hitung:** lembur dihitung segera setelah clock-out, bukan menunggu job harian.
 - Catatan perubahan: [plans/2026-11-29](../../../plans/2026-11-29-overtime-di-daily-records.md).
+- **Mobile (30 Nov 2026, hr_app `34b581b`):** riwayat absen menampilkan chip "Lembur diakui X" dari `overtime.paid_minutes` + nomor SPL, serta status menunggu persetujuan / ditinjau HR. Detail §5a belum dipakai.
