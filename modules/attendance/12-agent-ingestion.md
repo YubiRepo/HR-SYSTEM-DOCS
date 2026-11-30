@@ -162,7 +162,14 @@ Binary Go tunggal (`cmd/attendance-agent`, kode di `pkg/attendanceagent`), tanpa
   - Mesin `sqldb` juga memfilter di query (`waktu >= tanggal`) agar riwayat lama tidak ikut dibaca. Pengecualian: waktu bertipe teks atau tanggal/jam di kolom terpisah, yang hanya difilter oleh agent.
   - **Mengubah tanggal mereset checkpoint mesin itu**, sehingga mesin dibaca ulang dari awal. Memundurkan tanggal berarti punch lama ikut terkirim; duplikat aman (idempotency key).
 
-**Instalasi:**
+**Instalasi Windows (disarankan):** jalankan `attendance-agent-setup.exe` (Windows 10 / Server 2016 ke atas).
+- Wizard memasang service yang otomatis menyala, membuat shortcut, lalu menampilkan setup code.
+- Program dan `.env` berada di `Program Files\HR Attendance Agent`; database dan log di `ProgramData\HR Attendance Agent\data` (hanya Administrator dan SYSTEM).
+- Opsi **32-bit** dipakai untuk driver MS Access 32-bit. Web UI hanya bisa dibuka dari PC itu, kecuali **Izinkan akses dari LAN** dicentang saat instalasi pertama.
+- Upgrade: jalankan setup versi baru; pengaturan dan antrean dipertahankan. Uninstall lewat Settings → Apps, data dipertahankan kecuali dipilih hapus. Instalasi senyap: `/S`.
+- Build: `make agent-installer AGENT_VERSION=x.y.z` (butuh NSIS).
+
+**Instalasi manual:**
 1. Salin binary (+ opsional `.env` dari `.env.example`) ke sebuah folder di PC kantor.
 2. `attendance-agent run -d` → mencetak URL web UI + setup code.
 3. Buka UI dari browser (PC itu atau PC lain di LAN):
