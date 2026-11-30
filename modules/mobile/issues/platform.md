@@ -7,6 +7,7 @@ Temuan modul **Platform / Entitlement** saat integrasi aplikasi mobile. Dicek ke
 |---|---|---|---|
 | [PLAT-1](#plat-1) | Trial habis diam-diam → semua tulis ditolak `SUBSCRIPTION_READ_ONLY` | P2 | `Perlu keputusan` |
 | [PLAT-2](#plat-2) | Tidak ada cara perpanjang trial tanpa mengubah status jadi `active` | P3 | `Perlu keputusan` |
+| [PLAT-3](#plat-3) | **Perilaku berubah:** bahasa pesan dan status 24 error code | P2 | `Done` (BE) — mobile perlu menyesuaikan |
 
 ---
 
@@ -32,3 +33,26 @@ Temuan modul **Platform / Entitlement** saat integrasi aplikasi mobile. Dicek ke
 - **Usulan:** endpoint / opsi *extend trial* (mis. `trial_ends_at` baru) yang mempertahankan status `trialing`.
 - **Keputusan:** (26 Nov 2026) **belum diputuskan.** Opsi yang diusulkan: notifikasi H-7/H-1, absen tetap jalan selama grace, endpoint *extend trial*, plan demo tanpa kedaluwarsa.
 - **Catatan BE:** —
+
+### PLAT-3
+**Perilaku berubah: bahasa pesan dan status 24 error code** · P2 · `Done` (BE) — mobile perlu menyesuaikan
+
+- **Bahasa (29–30 Nov 2026):** pesan error dan label inbox approval mengikuti header `Accept-Language` (`id` / `en`, tag seperti `id-ID` diterima). **Tanpa header = Inggris.** Bahasa notifikasi tetap dari `locale` device.
+- **Status (30 Nov 2026, API `fd6782c`):** 24 error code yang dulu dibalas `500` kini punya status yang benar:
+
+| Status | Error code |
+|---|---|
+| 400 | `INVALID_INVITATION` |
+| 401 | `INVALID_SELECTION_TOKEN` |
+| 403 | `MEMBERSHIP_INACTIVE`, `NO_ACTIVE_MEMBERSHIP` |
+| 404 | `AUTH_USER_NOT_FOUND`, `AUTH_MEMBER_NOT_FOUND`, `REGION_NOT_FOUND`, `SCHEDULE_GROUP_NOT_FOUND` |
+| 409 | `EMAIL_NOT_AVAILABLE`, `MEMBER_ALREADY_EXISTS`, `SHARED_ACCOUNT`, `WORK_POLICY_ALREADY_CLOSED`, `MUTATION_REQUEST_NOT_REVISABLE`, `INVALID_IMPORT_JOB` |
+| 422 | `INVALID_ASSIGNMENT_ARGUMENT`, `INVALID_CAREER_PATH_TYPE`, `INVALID_CAREER_PLACEMENT`, `INVALID_TAX_IDENTITY`, `INVALID_WORK_POLICY_ARGUMENT`, `COMPENSATION_CHANGE_UNAVAILABLE`, `INVALID_IMPORT_FILE`, `INVALID_SCHEDULE_GROUP_ARGUMENT`, `MISSING_BIRTH_DATE` |
+| 503 | `FILE_STORAGE_NOT_CONFIGURED` |
+
+- **Yang perlu dikerjakan di app:**
+  - [ ] Kirim `Accept-Language` sesuai bahasa app di setiap request.
+  - [ ] Pakai `error.code` untuk logika, jangan mencocokkan `error.message`.
+  - [ ] Di inbox approval cocokkan `document_type`, bukan label.
+  - [ ] `401 INVALID_SELECTION_TOKEN` (pilih tenant) → kembali ke login, jangan memicu refresh token.
+  - [ ] Cek logika retry yang bergantung pada `500`.

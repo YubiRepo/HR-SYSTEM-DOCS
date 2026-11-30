@@ -32,6 +32,21 @@ Tidak berubah: clock-in/out, approval (`/approval/*`, approve/reject), dan semua
 
 ---
 
+## Perubahan 28–30 November 2026
+
+| Area | Perubahan | Sifat | Detail |
+|---|---|---|---|
+| Attendance | `/me/overtime-orders` dihapus; SPL ada di `/me/overtime` | Breaking | [ATT-11](../issues/attendance.md#att-11) |
+| Attendance | Hasil lembur di `/me`, `/me/today`, dan clock-out | Tambahan | [ATT-12](../issues/attendance.md#att-12) |
+| Leave | `approval_flow_id` dihapus; saldo per periode, hari mengikuti jadwal, hutang cuti | Breaking / perilaku berubah | [LEAVE-1](../issues/leave.md#leave-1) |
+| Leave | Cuti approved bisa dibatalkan HR; `days` bisa dihitung ulang | Perilaku berubah | [LEAVE-2](../issues/leave.md#leave-2) |
+| Core HR | `gender` tidak bisa dikosongkan | Breaking | [CORE-5](../issues/core-hr.md#core-5) |
+| Semua | Pesan mengikuti `Accept-Language`; 24 error code tidak lagi `500` | Perilaku berubah | [PLAT-3](../issues/platform.md#plat-3) |
+
+Versi app yang sudah menyesuaikan dirilis **bersamaan** dengan API: endpoint SPL lama tidak punya kompatibilitas.
+
+---
+
 ## File
 
 | File | Isi | Status |

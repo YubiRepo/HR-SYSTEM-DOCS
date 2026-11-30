@@ -75,7 +75,7 @@ Teks contoh dalam bahasa Indonesia; teks `en` menyesuaikan. Kolom channel: 🔔 
 | 16 | `payroll.run_approved` | payroll | Pembuat run (maker) | Payroll run disetujui final | `payroll_run` / id | **Payroll disetujui** · "Payroll November 2026 Cabang Jakarta disetujui" | 🔔 📱 ✉ | |
 | 17 | `payroll.run_rejected` | payroll | Pembuat run (maker) | Payroll run ditolak (kembali ke `calculated`) | `payroll_run` / id | **Payroll ditolak** · "Payroll November 2026 ditolak. Lihat catatan approver." | 🔔 📱 ✉ | |
 | 18 | `overtime_order.cancelled` | attendance | Karyawan di SPL | SPL dibatalkan, atau request karyawan itu dibatalkan | `overtime_request` / id request karyawan itu | **SPL dibatalkan** · "Lembur 28 Nov dibatalkan" | 🔔 📱 ✉ | |
-| 19 | `leave.cancelled_by_hr` | approval | Pengaju | HR membatalkan cuti yang **masih menunggu**. Membatalkan cuti yang sudah disetujui belum ada fiturnya (non-goal v1) | `leave_request` / id | **Cuti dibatalkan HR** · "Pengajuan cuti 20–21 Nov dibatalkan oleh HR" | 🔔 📱 ✉ | |
+| 19 | `leave.cancelled_by_hr` | approval | Pengaju | HR membatalkan cuti yang masih menunggu, atau yang sudah disetujui (sejak 29 Nov 2026, [LEAVE-2](./leave.md#leave-2)) | `leave_request` / id | **Cuti dibatalkan HR** · "Pengajuan cuti 20–21 Nov dibatalkan oleh HR" | 🔔 📱 ✉ | |
 | 20 | `auth.password_changed` | system | Pemilik akun | Password diganti sendiri, lewat reset, atau direset admin | — | **Password diganti** · "Password akun Anda diganti pada 28 Nov 10:15. Bukan Anda? Hubungi admin." | 🔔 ✉ | ✅ |
 | 21 | `billing.invoice_issued` | system | Pemegang `billing:read` di tenant | Tagihan terbit (perpanjangan otomatis atau terbit manual) | `invoice` / id | **Tagihan baru** · "Tagihan baru PT Yubi untuk 1 Des – 31 Des 2026 terbit, jatuh tempo 10 Des 2026" | 🔔 ✉ | ✅ |
 | 22 | `billing.payment_approved` / `billing.payment_rejected` | system | Pemegang `billing:read` | Pembayaran manual disetujui / ditolak platform | `invoice` / id | **Pembayaran diterima** / **Pembayaran ditolak** | 🔔 📱 ✉ | ✅ |
@@ -147,7 +147,9 @@ Mobile membuka layar dari `ref_type` + `ref_id`. **Link mobile** di bawah adalah
 |---|---|---|---|---|
 | `leave.approved` | `leave_request` | leave request id | `/leave?tab=history&id={ref_id}` | Tab **Riwayat**, buka detail ajuan (timeline) |
 | `leave.rejected` | `leave_request` | leave request id | `/leave?tab=history&id={ref_id}` | sama, catatan atasan tampil |
-| `leave.cancelled_by_hr` | `leave_request` | leave request id | `/leave?tab=history&id={ref_id}` | sama |
+| `leave.cancelled_by_hr` | `leave_request` | leave request id | `/leave?tab=history&id={ref_id}` | sama, `cancel_note` tampil |
+| `leave.days_recounted` | `leave_request` | leave request id | `/leave?tab=history&id={ref_id}` | Detail ajuan, muat ulang `days`. Juga diterima HR: bila bukan ajuan sendiri, cukup inbox |
+| `leave.days_review` | `leave_request` | leave request id | — | Hanya HR; cukup inbox, tindak lanjut di web |
 
 #### Attendance (Presensi, Lembur, Jadwal)
 

@@ -65,6 +65,7 @@
 ### mobile
 
 - [01 feature breakdown](/modules/mobile/01-feature-breakdown)
+- [perubahan 2026 11 30](/modules/mobile/02-perubahan-2026-11-30)
 - [README](/modules/mobile/README)
 - [README](/modules/mobile/api/README)
 - [approval](/modules/mobile/api/approval)
@@ -81,6 +82,7 @@
 - [attendance](/modules/mobile/issues/attendance)
 - [auth](/modules/mobile/issues/auth)
 - [core hr](/modules/mobile/issues/core-hr)
+- [leave](/modules/mobile/issues/leave)
 - [payroll](/modules/mobile/issues/payroll)
 - [plan](/modules/mobile/issues/plan)
 - [platform](/modules/mobile/issues/platform)

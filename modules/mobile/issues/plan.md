@@ -40,10 +40,14 @@ Ringkasan semua issue di [`issues/`](./README.md) dan urutan pengerjaannya secar
 | [ATT-10](./attendance.md#att-10) | `/me/overtime` masih wajib `employee_id` | P2 | Done | Diperbaiki 28 Nov 2026 (DTO `/me` tanpa `employee_id`) | ✅ |
 | [ATT-11](./attendance.md#att-11) | **Breaking:** Overtime Order → SPL sebagai overtime request | P1 | Done (BE) | 29 Nov 2026; **mobile perlu menyesuaikan sebelum rilis API** | mobile |
 | [ATT-12](./attendance.md#att-12) | Hasil lembur di daily record | P3 | Done (BE) | 29 Nov 2026; opsional di mobile | — |
+| [LEAVE-1](./leave.md#leave-1) | Saldo per periode, hari kerja sebenarnya, hutang cuti | P1 | Done (BE) | 29 Nov 2026; **mobile perlu menyesuaikan sebelum rilis API** | mobile |
+| [LEAVE-2](./leave.md#leave-2) | Cuti approved dibatalkan HR, `days` dihitung ulang | P2 | Done (BE) | 29 Nov 2026; mobile perlu menyesuaikan | mobile |
+| [CORE-5](./core-hr.md#core-5) | **Breaking:** gender wajib | P2 | Done (BE) | 29 Nov 2026; mobile perlu menyesuaikan | mobile |
+| [PLAT-3](./platform.md#plat-3) | Bahasa pesan & status 24 error code | P2 | Done (BE) | 30 Nov 2026; mobile perlu menyesuaikan | mobile |
 | [AUTH-3](./auth.md#auth-3) | Cek ketersediaan username / HP | P2 | Done | Done | — |
 | [ATT-4](./attendance.md#att-4) | Jadwal tandai hari cuti | P3 | Done | Done (via Leave) | — |
 
-**Total:** 27 issue · 19 Done · 4 Open (NOTIF-1 … NOTIF-4) · 4 masih perlu keputusan (CORE-4, PLAT-1, PLAT-2, PAY-1).
+**Total:** 35 issue · 26 Done · 5 Open (NOTIF-1 … NOTIF-4, PAY-2) · 4 masih perlu keputusan (CORE-4, PLAT-1, PLAT-2, PAY-1).
 
 ---
 

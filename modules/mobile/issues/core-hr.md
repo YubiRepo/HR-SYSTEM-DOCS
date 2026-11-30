@@ -9,6 +9,7 @@ Kekurangan endpoint modul **Core HR** di [API docs](../api/README.md) yang ditem
 | [CORE-2](#core-2) | Karyawan belum bisa upload dokumen sendiri | P1 | `Done` |
 | [CORE-3](#core-3) | Belum ada endpoint `/me/` untuk kontrak, riwayat, work policy | P2 | `Done` |
 | [CORE-4](#core-4) | Perubahan rekening oleh karyawan butuh approval HR | P2 | Perlu keputusan |
+| [CORE-5](#core-5) | **Breaking:** gender wajib | P2 | `Done` (BE) — mobile perlu menyesuaikan |
 
 ---
 
@@ -46,3 +47,12 @@ Kekurangan endpoint modul **Core HR** di [API docs](../api/README.md) yang ditem
 - **Usulan:** perubahan `bank_accounts` lewat approval HR, atau minimal notifikasi ke HR.
 - **Keputusan:** (26 Nov 2026) **belum diatur.** Untuk sementara `bank_accounts` ikut terbuka bersama CORE-1, langsung tersimpan tanpa approval/notifikasi. Risiko fraud rekening tetap tercatat; approval HR dibahas lagi nanti.
 - **Catatan BE:** —
+
+### CORE-5
+**Breaking: gender wajib** · P2 · `Done` (BE) — mobile perlu menyesuaikan
+
+- **Dari backend (29 Nov 2026, API `e82ed47`):** gender wajib saat membuat karyawan dan tidak bisa dikosongkan lagi.
+- **`PATCH /core-hr/me/employee`:** `gender: ""` → `422 VALIDATION_ERROR` (dulu diterima). Tanpa field `gender` tetap diterima, termasuk untuk karyawan lama yang gendernya masih kosong.
+- **Yang perlu dikerjakan di app:**
+  - [ ] Hapus pilihan kosong di form biodata; kirim `male` / `female`, atau jangan sertakan field-nya.
+  - [ ] Bila app punya fitur tambah karyawan (`POST /core-hr/employees`), wajibkan gender.
