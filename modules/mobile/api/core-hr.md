@@ -30,6 +30,8 @@ Field di luar body admin (`employee_number`, status, job grade, dll) juga ditola
 
 Yang boleh, antara lain: `full_name`, `short_name`, `email`, `phone`, `address`, `emergency_contact`, `national_id`, `birth_date`, `birth_place`, `gender`, `marital_status`, `religion`, `nationality`, `number_of_children`, `is_pregnant`, `id_card_address`, `family_card_number`, `height_cm`, `weight_kg`, `tax_identity_type` / `tax_identity_number` (atau `npwp`), `bank_accounts`, `profile_summary`, serta daftar riwayat `skill_records`, `academic_records`, `prior_employment_records`, `certificates`, `family_records`, `training_records`, `medical_records`, `insurance_records` (tiap daftar diganti utuh). Validasi sama dengan admin, mis. format & keunikan NIK.
 
+Mengosongkan nilai: kirim `""` untuk `short_name`, `birth_place`, `nationality`, `id_card_address`, `religion`, `family_card_number`. Field angka tidak punya nilai kosong (`null` = tidak diubah), jadi sebutkan namanya di `clear_fields`, mis. `{ "clear_fields": ["height_cm"] }`. Yang diterima: `number_of_children`, `height_cm`, `weight_kg`; nama lain ditolak `VALIDATION_ERROR`. Respons profil juga memuat `manager_name` dan `pattern_name`.
+
 `gender` hanya `male` / `female`. Sejak 29 Nov 2026 nilai kosong (`""`) ditolak `422 VALIDATION_ERROR`; jangan sertakan field-nya bila tidak diubah ([CORE-5](../issues/core-hr.md#core-5)).
 
 Contoh (kontak):
