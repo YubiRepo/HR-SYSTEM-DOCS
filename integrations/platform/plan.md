@@ -223,7 +223,7 @@ Hasil dicatat di `integrations/platform/hasil-uji.md`.
 
 | Bagian | Alasan |
 |---|---|
-| Entitlement dan langganan dari platform | Plan tersendiri (urutan di catatan integrasi HR pada plan subscription platform) |
+| Entitlement dan langganan dari platform | Plan tersendiri: [plan-entitlement.md](plan-entitlement.md) |
 | Migrasi tenant dan akun HR lama | Butuh keputusan K2 |
 | Aplikasi mobile | Login lewat platform butuh redirect URI skema aplikasi; setelah web stabil |
 | Impersonation / sesi support | Belum ada di platform |

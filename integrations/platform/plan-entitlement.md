@@ -1,0 +1,126 @@
+<!-- 📁 integrations/platform/plan-entitlement.md -->
+# Rencana: Entitlement HR dari Platform Service
+
+| | |
+|---|---|
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** Keputusan E-K1–E-K5 mengikuti usulan. |
+| **Tanggal** | 2026-12-02 |
+| **Pemicu** | Integrasi identitas, company, dan otorisasi selesai ([plan.md](plan.md), [hasil-uji.md](hasil-uji.md)). HR masih membuat dan membaca langganan lokal, sehingga plan dan kuota belum mengikuti platform. |
+| **Batas** | Tanpa migrasi data: tidak ada impor langganan lama dan tidak ada mode banding. Dev utama dan staging tetap memakai langganan lokal. |
+| **Pasangan** | Sisi platform: `platform-service/docs/plan/hr-entitlement.md`. Pemetaan kemampuan: `platform-service/docs/plan/subscription-hr.md`. |
+
+### Repo
+
+| Tag | Path | Branch |
+|---|---|---|
+| `[HR-API]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-API-DEV-PLATFORM` (worktree) | `platform-service-integration-2` (E-K1) |
+| `[HR-BO]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-BACKOFFICE-DEV-PLATFORM` (worktree) | `platform-service-integration-2` (E-K1) |
+| `[PS]` | `/home/yubi/Data/projects/platform-service` | `main` |
+
+Aturan kerja sama dengan [plan.md](plan.md): commit hanya bila diminta, migrasi dan seeder dijalankan user, setiap fase diakhiri test dan laporan.
+
+---
+
+## 1. Kondisi saat ini
+
+- Semua pemeriksaan hak sudah lewat satu pintu, `entitlementgate.Resolver.ResolveEntitlement`, yang diimplementasikan modul `platform` dari tabel langganan lokal. Middleware `RequireBenefit` dan pemeriksaan `EnsureQuota` di core-hr, attendance, leave, payroll, dan auth tidak perlu diubah.
+- Backoffice membaca `GET /api/v1/entitlement/me` di setiap layout untuk menyembunyikan menu, dan memiliki halaman langganan, plan, dan invoice.
+- Di mode platform, tenant baru masih dibuatkan langganan lokal Free lewat `ProvisionTrialSubscription`. Worker tetap menjalankan job perpanjangan dan dunning.
+- Katalog benefit dan plan berasal dari `entitlement_catalog_seeder`: 5 fitur, 4 kuota, plan Free/Starter/Pro/Enterprise.
+
+## 2. Arsitektur target (mode platform)
+
+```
+Backoffice ──/entitlement/me──▶ HR API ──ResolveEntitlement──▶ adapter platform ──▶ GET .../entitlements (cache)
+                                   │                                  ▲
+                                   │                                  └── webhook entitlement.changed / next_change_at
+                                   └── perubahan karyawan & mesin ──▶ PUT .../usage/{max_employees|max_devices}
+Console ── pilih / ganti plan ──▶ Platform (langganan, trial, override, gate)
+```
+
+| Hal | Dev utama (`PLATFORM_ENABLED=false`) | Mode platform |
+|---|---|---|
+| Sumber hak | Langganan lokal | `GET /companies/{cid}/solutions/{sid}/entitlements` |
+| Pilih / ganti plan | Backoffice | Console |
+| Override | Backoffice operator | Console platform admin |
+| Kuota akun (`max_users`) | Hitungan lokal | Kursi platform (`platform.members`) |
+| Invoice dan pembayaran | Lokal | Tidak dipakai (E-K3) |
+
+## 3. Fase
+
+### E0 — Persiapan `[PS]` (oleh platform admin)
+
+Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `usage:write`, lalu tambah event webhook `entitlement.changed`, `subscription.*`, dan `usage.limit_reached`.
+
+### E1 — Katalog benefit `[HR-API]`
+
+- `cmd/platform-sync` juga mengirim `PUT /solutions/{id}/benefits/sync` dari katalog benefit HR. Versi katalog berupa hash isi, seperti sync permission.
+- Kode tetap sama dengan kode HR. Pemetaan tipe ada di plan platform §2: fitur menjadi `boolean`/`any_true`; `max_employees` dan `max_devices` menjadi `integer`/`gauge`/`reported`; `max_branches` memakai `platform.branches` dan `max_users` memakai `platform.members`.
+- Setelah sync, platform admin mengisi plan (plan platform §3).
+
+### E2 — Adapter entitlement `[HR-API]`
+
+- Implementasi `Resolver` baru, dipasang bila `PLATFORM_ENABLED=true`: tenant → company platform → `GET .../entitlements` dengan token service.
+- Pemetaan ke `Snapshot`: `access_mode` apa adanya. Benefit `boolean` menjadi `Enabled = granted && value`. Benefit `integer` menjadi `Enabled = granted && value != 0`, dengan `Quota` dari `value` (`-1` bila unlimited).
+- Cache per company di Redis dengan `revision` dan `ETag`. Cache dibuang oleh webhook `entitlement.changed` dan selalu dibaca ulang setelah `next_change_at`. Batas umur cache tetap ada (mis. 5 menit) sebagai jaring pengaman bila webhook hilang.
+- Platform tidak dapat dihubungi: pakai cache terakhir paling lama sampai `next_change_at`. Tanpa cache, kembalikan 503 dan jangan menganggap akses penuh (E-K4).
+- `GET /entitlement/me` dan `GET /entitlement/usage` dibaca dari adapter yang sama, dengan bentuk respons yang sama agar backoffice tidak berubah. `used` untuk `max_users` dan `max_branches` diambil dari respons platform.
+- Kursi: penolakan platform `DOMAIN_SEAT_LIMIT_REACHED` saat membuat akun karyawan dipetakan ke `LIMIT_EXCEEDED` (402). `EnsureQuota(max_users)` lokal di mode platform memakai `used` dari platform, agar pesan muncul sebelum karyawan dibuat.
+- `max_branches`: lihat E-K2.
+
+### E3 — Laporan pemakaian `[HR-API]`
+
+- `max_employees` (karyawan aktif) dan `max_devices` (mesin terdaftar) dilaporkan sebagai gauge lewat `PUT .../usage/{benefitCode}` setelah perubahan: buat, impor, offboarding, aktifkan kembali karyawan; daftar dan hapus mesin.
+- Laporan dikirim setelah commit lewat antrean worker, bukan di jalur request. `idempotency_key` = tenant + benefit + waktu hitung, `occurred_at` = waktu hitung, sehingga laporan lama yang terlambat diabaikan platform.
+- Job worker berkala (mis. per jam) melaporkan ulang semua tenant platform sebagai rekonsiliasi.
+- Penegakan kuota tetap lokal (`EnsureQuota` menghitung dari DB HR terhadap batas dari adapter). Platform hanya menampilkan pemakaian.
+
+### E4 — Langganan lokal dimatikan di mode platform `[HR-API]`
+
+- Provisioning tenant dari platform tidak lagi memanggil `ProvisionTrialSubscription`.
+- Endpoint langganan, plan, override, invoice, dan pembayaran (self-service dan operator) ditolak `PLATFORM_MANAGED`, kecuali `GET /entitlement/me` dan `GET /entitlement/usage`.
+- Job perpanjangan, trial, dan dunning tidak memproses tenant platform.
+- Permission `entitlement:manage` dan `billing:*` tidak lagi disinkron ke platform (dikelola console lewat `subscription.manage`), seperti `users:*` di P3. `entitlement:read` tetap, untuk halaman pemakaian.
+- Gate HR dinyalakan platform admin (langkah 5 plan platform). Company yang belum berlangganan otomatis mendapat Free saat masuk HR.
+
+### E5 — Backoffice `[HR-BO]`
+
+- Halaman langganan dan plan diganti ringkasan dari `/entitlement/me` (plan, status, trial, pemakaian) dengan tombol **Kelola langganan di console** (`/companies/{companyId}/subscriptions`). Halaman invoice disembunyikan.
+- Pesan `LIMIT_EXCEEDED`, `FEATURE_NOT_IN_PLAN`, dan `SUBSCRIPTION_READ_ONLY` memberi tautan ke halaman langganan console.
+- Callback SSO yang mendapat 403 `SUBSCRIPTION_REQUIRED` menampilkan halaman penjelasan dengan tautan console, bukan error mentah.
+- Halaman operator plan, benefit, dan langganan lintas tenant tetap disembunyikan (K4).
+
+### E6 — Uji ujung ke ujung
+
+1. Company baru membuka HR → otomatis Free; menu payroll dan absensi tersembunyi; endpoint payroll 403 `FEATURE_NOT_IN_PLAN`.
+2. Karyawan ke-16 di Free ditolak 402 `LIMIT_EXCEEDED`; console menampilkan pemakaian 15/15.
+3. Akun ke-4 di Free ditolak (kursi platform) dengan pesan HR.
+4. Pemilik memilih Pro di console (trial) → HR membuka payroll tanpa menunggu cache.
+5. Override platform admin (mis. karyawan 20 di Free) → berlaku di HR; override berakhir → kembali.
+6. Langganan dibatalkan / masa tenggang habis → `read_only` (tulis 402) lalu `none`.
+7. Company ditangguhkan → paling tinggi `read_only`.
+8. Platform API mati sebentar → HR memakai cache; tanpa cache 503, bukan akses penuh.
+9. Dev utama tidak berubah; regresi P3–P7 lulus.
+
+Hasil dicatat di `integrations/platform/hasil-uji-entitlement.md`.
+
+---
+
+## 4. Di luar plan ini
+
+| Bagian | Alasan |
+|---|---|
+| Migrasi langganan dan tenant HR lama | Tidak ada migrasi data (K2) |
+| Invoice, pembayaran, dunning, prorata di mode platform | Billing platform ditunda |
+| Harga khusus Enterprise sebagai perhitungan | Hanya `custom_price` informasi |
+| Penghapusan kode langganan lokal | Masih dipakai dev utama dan staging |
+
+## 5. Keputusan terbuka
+
+| # | Pertanyaan | Usulan |
+|---|---|---|
+| E-K1 ✓ | Branch kerja | Branch baru `platform-service-integration-2` dari `-1`, di worktree yang sama |
+| E-K2 ✓ | `max_branches` di mode platform: ditegakkan HR, atau hanya ditampilkan? | Ditegakkan saat menempatkan karyawan: cabang dihitung terpakai bila punya karyawan aktif; menempatkan karyawan di cabang yang belum terpakai ditolak bila cabang terpakai sudah mencapai batas. Pembuatan cabang di console tetap bebas. |
+| E-K3 ✓ | Invoice dan pembayaran lokal di mode platform | Dimatikan; belum ada penagihan untuk tenant platform sampai billing platform ada |
+| E-K4 ✓ | Platform tidak dapat dihubungi tanpa cache | 503 untuk semua route ber-gate (baca dan tulis), bukan akses penuh |
+| E-K5 ✓ | Plan Enterprise | Tidak publik; dipasang platform admin di console, company dapat mengajukan lewat pengajuan plan |
