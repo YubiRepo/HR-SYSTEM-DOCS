@@ -52,11 +52,21 @@ Console ── pilih / ganti plan ──▶ Platform (langganan, trial, override
 
 Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `usage:write`, lalu tambah event webhook `entitlement.changed`, `subscription.*`, dan `usage.limit_reached`.
 
+**Hasil (2026-12-02):** dijalankan lewat API dengan akun platform admin. Client `cli_0cc7acbb67ee41d01a2f4f57` kini memiliki 10 scope (ditambah `entitlements:read`, `usage:write`); token service dengan kredensial HR menerima kedua scope dan dapat membaca entitlement company (`access_mode: none`, tanpa benefit, karena katalog dan plan belum ada). Webhook HR kini berlangganan 21 jenis event: ditambah `entitlement.changed`, lima `subscription.*` (`created`, `updated`, `renewed`, `plan_changed`, `status_changed`), dan `usage.limit_reached`. Branch `platform-service-integration-2` dibuat dari `-1` di kedua worktree.
+
 ### E1 — Katalog benefit `[HR-API]`
 
 - `cmd/platform-sync` juga mengirim `PUT /solutions/{id}/benefits/sync` dari katalog benefit HR. Versi katalog berupa hash isi, seperti sync permission.
 - Kode tetap sama dengan kode HR. Pemetaan tipe ada di plan platform §2: fitur menjadi `boolean`/`any_true`; `max_employees` dan `max_devices` menjadi `integer`/`gauge`/`reported`; `max_branches` memakai `platform.branches` dan `max_users` memakai `platform.members`.
 - Setelah sync, platform admin mengisi plan (plan platform §3).
+
+**Hasil (2026-12-02):**
+
+- Katalog benefit dipindah ke satu sumber, `platform/domain/entitlement/constant.BenefitCatalog`, dipakai seeder lokal dan sync. Paket baru `platform/infrastructure/entitlement/platformcatalog` membangun body `benefits/sync` (versi = hash isi; grup console per modul) dan `platformapi.Client.SyncBenefits` mengirimnya.
+- `cmd/platform-sync` (`make pdev-platform-sync`) dan start API kini juga menyinkronkan benefit. Di start API, sync permission/role dan sync benefit berjalan sendiri-sendiri, sehingga gagal satu tidak menahan yang lain.
+- Sync pertama membuat 9 benefit; sync ulang `changed=false`. Tipe di platform sesuai pemetaan (`max_users` → `platform.members`, `max_branches` → `platform.branches`).
+- Plan diisi lewat API platform admin: Free (default, `flat` 0), Starter dan Pro (`per_unit` per karyawan, trial 14 hari, `self_service`; Pro unggulan), Enterprise (`custom`, tidak publik). Masing-masing tiga siklus: bulanan, triwulanan (−5%), tahunan (−15%). Nilai benefit sama dengan seeder HR; kuota 0 ditulis eksplisit.
+- Test: `TestSync_Benefits` (klien), `TestBenefits_Mapping` (pemetaan dan versi stabil); paket `platformapi`, modul `platform`, `seeders`, dan `auth/infrastructure/platform` hijau.
 
 ### E2 — Adapter entitlement `[HR-API]`
 
