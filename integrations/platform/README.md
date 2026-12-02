@@ -23,7 +23,7 @@ HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun
 
 | Modul | Mode lokal | Mode platform |
 |---|---|---|
-| **Auth** | Login, password, refresh, pilih tenant & cabang, user & role lokal | Token platform diverifikasi JWKS, sesi divalidasi ulang ke `GET /auth/me` (cache `PLATFORM_SESSION_CACHE_SECONDS`). Grant dari platform: scope company → `tenant`, cabang → `branch`, kunci self tetap `self`. Cabang aktif dari claim `bid` platform (`ActiveBranchID`), grant dipersempit seperti mode lokal. Akun karyawan dibuat/diundang/ditangguhkan di platform. `GET /auth/me/branches` dari grant platform |
+| **Auth** | Login, password, refresh, pilih tenant & cabang, user & role lokal | Token platform diverifikasi JWKS, sesi divalidasi ulang ke `GET /auth/me` (cache `PLATFORM_SESSION_CACHE_SECONDS`). Grant dari platform: scope company → `tenant`, cabang → `branch`, kunci self tetap `self`. Cabang aktif dari claim `bid` platform (`ActiveBranchID`), grant dipersempit seperti mode lokal; tanpa cabang aktif, admin cabang melihat seluruh cabangnya. Akun karyawan dibuat/diundang/ditangguhkan di platform. `GET /auth/me/branches` dari grant platform |
 | **RBAC** | Role & assignment lokal | Role sistem disinkron (`roles/sync`), assignment di console. Kunci yang dikelola console tidak disinkron: `users:*`, `roles:*`, `branch:write`, `entitlement:manage`, `billing:*` |
 | **Platform · tenant** | Provisioning, cabang lokal, cabang "Default" | Tenant per company (`EnsurePlatformTenant`), cabang disalin (`SyncBranches`), tanpa cabang "Default" lokal dan tanpa langganan lokal, tenant langsung `active`. Satu-satunya cabang aktif menjadi bawaan; dengan beberapa cabang `branch_id` wajib saat membuat karyawan |
 | **Platform · entitlement** | Dari langganan lokal | Dari `GET .../entitlements` platform (`platformsource`): cache Redis, dibuang webhook, tidak dipakai lewat `next_change_at`; platform mati → salinan terakhir, tanpa salinan `503 PLATFORM_UNAVAILABLE`. `/entitlement/me` memuat `plan_name`, `trial_ends_at` |
@@ -77,7 +77,6 @@ Scope client: `users:read users:write org:read org:write authz:check roles:write
 
 ## Batasan
 
-- Admin dengan beberapa cabang yang memilih "Semua Cabang" melihat cabang pertamanya di daftar HR (perilaku lama HR); lihat [hasil-uji-cabang-aktif.md](./hasil-uji-cabang-aktif.md) §3.
 - Platform admin tidak dapat masuk HR untuk company yang bukan tempatnya menjadi member (butuh impersonation).
 - Tenant dan akun HR lama belum dimigrasi; platform-dev dimulai dari data kosong.
 - Invoice dan pembayaran untuk tenant platform belum ada (menunggu billing platform).

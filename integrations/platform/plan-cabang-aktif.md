@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Selesai 2026-12-02** (C1–C3); hasil uji di [hasil-uji-cabang-aktif.md](hasil-uji-cabang-aktif.md). Keputusan terbuka: admin dengan beberapa cabang (§3 hasil uji). |
+| **Status** | **Selesai 2026-12-02** (C1–C3); hasil uji di [hasil-uji-cabang-aktif.md](hasil-uji-cabang-aktif.md). Admin dengan beberapa cabang melihat seluruh cabangnya (keputusan a, §3 hasil uji). |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Di mode platform, backoffice tidak dapat memilih cabang: token platform hanya membawa company, dan `switch-branch` HR ditutup sejak P6. |
 | **Keputusan user** | (1) Cabang aktif adalah konsep platform (claim `bid`, nullable). (2) Kosong = semua cabang yang boleh dilihat; admin cabang mendapat semua cabangnya, tanpa penguncian otomatis. (3) Memilih cabang tertentu mengunci sesi ke cabang itu. (4) SSO dari console meneruskan cabang aktif console. |
@@ -44,4 +44,4 @@
 
 Hasil dicatat di `integrations/platform/hasil-uji-cabang-aktif.md`.
 
-**Hasil (2026-12-02):** E2E 24/24, UI 7/7, regresi lulus. Tambahan di luar rencana awal (permintaan user): tenant platform tidak lagi dibuatkan cabang "Default" lokal; satu-satunya cabang aktif menjadi bawaan, dengan beberapa cabang `branch_id` wajib.
+**Hasil (2026-12-02):** E2E 28/28 (termasuk daftar multi-cabang), UI 7/7, regresi lulus. Tambahan di luar rencana awal (permintaan user): tenant platform tidak lagi dibuatkan cabang "Default" lokal; satu-satunya cabang aktif menjadi bawaan, dengan beberapa cabang `branch_id` wajib.
