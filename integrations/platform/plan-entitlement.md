@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** Keputusan E-K1–E-K5 mengikuti usulan. |
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan** (E0–E4 selesai). Keputusan E-K1–E-K5 mengikuti usulan. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Integrasi identitas, company, dan otorisasi selesai ([plan.md](plan.md), [hasil-uji.md](hasil-uji.md)). HR masih membuat dan membaca langganan lokal, sehingga plan dan kuota belum mengikuti platform. |
 | **Batas** | Tanpa migrasi data: tidak ada impor langganan lama dan tidak ada mode banding. Dev utama dan staging tetap memakai langganan lokal. |
@@ -113,6 +113,17 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Job perpanjangan, trial, dan dunning tidak memproses tenant platform.
 - Permission `entitlement:manage` dan `billing:*` tidak lagi disinkron ke platform (dikelola console lewat `subscription.manage`), seperti `users:*` di P3. `entitlement:read` tetap, untuk halaman pemakaian.
 - Gate HR dinyalakan platform admin (langkah 5 plan platform). Company yang belum berlangganan otomatis mendapat Free saat masuk HR.
+
+**Hasil (2026-12-02):**
+
+- Provisioning tenant platform (`ExternalSubscription`) tidak membuat langganan lokal; tenant langsung `active`.
+- Guard `PLATFORM_MANAGED`: `/api/v1/billing` dan semua `/api/v1/entitlement/*` kecuali `GET /me` dan `GET /usage`. `/api/v1/platform/*` sudah tertutup sejak P3.
+- Job perpanjangan, trial berakhir, dan dunning memfilter tenant platform di query (`ListDueForRenewal`, `ListEndedTrials`, `ListOverdue`). Di platform-dev query perpanjangan kini melewati 14 langganan lokal lama milik tenant platform (dibuat sebelum E4); tanpa filter keempat belas itu akan diperpanjang dan ditagih lokal. Dev utama tidak terpengaruh.
+- `entitlement:manage`, `billing:read`, `billing:write` tidak lagi disinkron (`consoleManaged`); di platform menjadi `deprecated` dan role sistem diperbarui. `entitlement:read` tetap.
+- Gate (langkah 5 plan platform): pratinjau 14 company pemakai, 9 tanpa langganan; ke-9 didaftarkan ke Free lewat `enroll` (uji kering lalu nyata, tanpa gagal), lalu `access_mode = subscription` dan `auto_subscribe` dinyalakan. Tidak ada company yang terblokir.
+- Uji E2E (17/17): company baru membuka HR lewat SSO → otomatis Free, tenant tanpa langganan lokal dan `active`; endpoint langganan/billing lokal 403, `/entitlement/me` dan `/usage` 200; HR Admin tanpa `entitlement:manage`/`billing:*`; langganan dihentikan platform admin → HR 402 `SUBSCRIPTION_INACTIVE` ±0,5 detik dan SSO 403 `SUBSCRIPTION_REQUIRED`; berlangganan lagi dari console → SSO diterima.
+- Regresi dengan gate menyala: P3 16/16, P4 9/9, P5 11/11, P7 34/34, E3 5/5. Skrip P3 dan P7 kini berlangganan Pro sebelum membuka HR, karena kursi Free (3) lebih kecil dari jumlah member yang dipakai uji; penolakannya (`SEAT_LIMIT_REACHED`) adalah perilaku yang benar.
+- Test unit: guard (`TestBlockLocalIdentityEndpoints`), katalog (`consoleManaged`), provisioning tanpa langganan lokal.
 
 ### E5 — Backoffice `[HR-BO]`
 
