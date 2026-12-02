@@ -97,6 +97,15 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Job worker berkala (mis. per jam) melaporkan ulang semua tenant platform sebagai rekonsiliasi.
 - Penegakan kuota tetap lokal (`EnsureQuota` menghitung dari DB HR terhadap batas dari adapter). Platform hanya menampilkan pemakaian.
 
+**Hasil (2026-12-02):**
+
+- Paket `platform/infrastructure/entitlement/platformusage`: `Reporter` mengirim `max_employees` (karyawan `is_active`) dan `max_devices` (mesin `active`) lewat `platformapi.Client.ReportGauge` (`PUT .../usage/{code}`), dengan `idempotency_key` per laporan dan `occurred_at` = waktu hitung. Hitungan memakai `EntitlementQueries.CurrentUsage` yang sudah ada.
+- Pemicu langsung tidak menyisipkan kode di setiap use case, karena core-hr tidak menerbitkan event dan status karyawan berubah lewat banyak jalur. Middleware (mode platform) memanggil `Touch(tenant)` setelah request tulis yang sukses di `/api/v1/core-hr/` atau `/api/v1/attendance/devices`; laporan dikirim 3 detik kemudian, satu laporan untuk semua tulis dalam jendela itu (mis. impor).
+- Rekonsiliasi berjalan **di proses API** (1 menit setelah start, lalu tiap jam) untuk semua tenant yang tertaut, bukan di worker seperti rencana awal: worker belum memakai mode platform, dan laporan gauge absolut sehingga duplikat antar replika aman. Ini menutup perubahan dari job latar (impor, tanggal keluar).
+- Daftar tenant platform: `PlatformLinkRepository.ListLinkedTenants`.
+- Uji E2E (5/5): 3 karyawan baru terlihat di platform ±3 detik; mesin didaftarkan → 1, dinonaktifkan → 0 (±3 detik); karyawan dinonaktifkan langsung di DB (meniru job latar) terlihat setelah rekonsiliasi pertama; `/entitlement/usage` HR tetap dari hitungan lokal. Log: rekonsiliasi 14 tenant tanpa gagal.
+- Test unit: `platformusage` (hanya gauge milik HR, tenant tak tertaut dilewati, debounce, rekonsiliasi, middleware hanya untuk tulis sukses di prefiks) dengan `-race`; `ReportGauge` di `TestEntitlementsAndCheck`.
+
 ### E4 — Langganan lokal dimatikan di mode platform `[HR-API]`
 
 - Provisioning tenant dari platform tidak lagi memanggil `ProvisionTrialSubscription`.
