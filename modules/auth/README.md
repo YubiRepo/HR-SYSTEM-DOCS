@@ -2,6 +2,8 @@
 
 Modul autentikasi untuk HR Management System. Menyediakan identitas pengguna, penerbitan token, klaim peran/scope, dan integrasi SSO — dipakai bersama oleh seluruh modul HRMS. Otorisasi (RBAC) ditangani modul terpisah [`../rbac/`](../rbac/README.md).
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): login, sesi, akun, dan pemilihan company dilakukan di platform; HR memverifikasi token platform dan endpoint login/akun lokal ditolak `PLATFORM_MANAGED`. Lihat [Integrasi Platform Service](../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | Auth |

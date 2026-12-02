@@ -3,6 +3,8 @@
 
 Bagian dari **Platform/Backoffice**. Mengelola sisi komersial: Plan (Feature/Limit), subscription, invoice, pembayaran, trial, dan proration.
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): plan dan langganan dikelola di platform; invoice, pembayaran, dan dunning lokal tidak dipakai dan endpoint-nya ditutup. Lihat [Integrasi Platform Service](../../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | Platform · Billing |

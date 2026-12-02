@@ -3,6 +3,8 @@
 
 Kumpulan modul administrasi **level-platform** untuk HRMS — dipakai oleh **Yubiteck (penyedia SaaS)**, bukan pelanggan. Backoffice berdiri di atas semua tenant dan yang membuat tenant.
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): tenant dibuat dari company platform, langganan dan billing dikelola platform, dan endpoint operator `/platform/*` ditolak `PLATFORM_MANAGED`. Lihat [Integrasi Platform Service](../integrations/platform/README.md).
+
 ```
 ┌─ BACKOFFICE (Yubiteck) ─ kelola SEMUA tenant ─────┐
 │   Tenant A      Tenant B      Tenant C   ...       │

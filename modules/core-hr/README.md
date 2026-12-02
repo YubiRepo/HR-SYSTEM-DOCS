@@ -2,6 +2,8 @@
 
 Modul inti data karyawan & struktur organisasi untuk HR Management System. Menjadi **sumber data utama (single source of truth)** yang dirujuk seluruh modul HRMS lain (Payroll, Attendance, Performance, Recruitment).
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): akun karyawan dibuat di platform, dan kuota cabang ditegakkan saat karyawan ditempatkan (buat, impor, mutasi). Lihat [Integrasi Platform Service](../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | Core HR |

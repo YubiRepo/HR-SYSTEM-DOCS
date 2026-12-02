@@ -3,6 +3,8 @@
 
 Modul **foundational** yang menjadi sumber kebenaran atas "apa yang boleh diakses sebuah tenant" — **Benefit** bertipe `feature` (tersedia/tidak) atau `quota` (kapasitas), dibekukan per subscription. Dikonsumsi oleh **semua modul** HRMS untuk gerbang fitur & kuota.
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): hak fitur dan kuota dibaca dari entitlement platform (bukan langganan lokal), dan pemakaian karyawan/mesin dilaporkan ke platform. Lihat [Integrasi Platform Service](../../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | Entitlement |

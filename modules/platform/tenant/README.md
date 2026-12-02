@@ -2,6 +2,8 @@
 
 Bagian dari **Platform/Backoffice**. Mengelola siklus hidup tenant (perusahaan pelanggan) dan cabangnya: provisioning, lifecycle, suspend/terminate, retensi data.
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): tenant dan cabang disalin dari company dan cabang platform; tenant tidak dibuatkan langganan lokal. Lihat [Integrasi Platform Service](../../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | Platform · Tenant |

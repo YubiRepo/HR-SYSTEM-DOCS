@@ -2,6 +2,8 @@
 
 Modul otorisasi berbasis peran (Role-Based Access Control) untuk HR Management System. Menyediakan model peran, permission, scope, dan mesin evaluasi akses yang **dipakai bersama oleh seluruh modul HRMS**.
 
+> **Mode Platform Service** (`PLATFORM_ENABLED=true`): role sistem HR disinkron ke platform dan assignment dikelola di console; grant HR berasal dari platform. Lihat [Integrasi Platform Service](../integrations/platform/README.md).
+
 | | |
 |---|---|
 | **Modul** | RBAC |

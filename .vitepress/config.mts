@@ -55,12 +55,13 @@ function getSidebarGroupLabel(group: string): string {
 
 function buildSidebar() {
   const files = findAllMd()
-  const sectionDirs = ['business', 'architectures', 'modules', 'manual']
+  const sectionDirs = ['business', 'architectures', 'modules', 'integrations', 'manual']
 
   const labels: Record<string, string> = {
     business: 'Bisnis',
     architectures: 'Arsitektur',
     modules: 'Modul',
+    integrations: 'Integrasi',
     manual: 'Manual',
   }
 
@@ -133,6 +134,7 @@ export default defineConfig({
       ...(sidebar['/business/'] ? [{ text: 'Bisnis', link: '/business/' }] : []),
       ...(sidebar['/architectures/'] ? [{ text: 'Arsitektur', link: '/architectures/' }] : []),
       ...(sidebar['/modules/'] ? [{ text: 'Modul', link: '/modules/' }] : []),
+      ...(sidebar['/integrations/'] ? [{ text: 'Integrasi', link: '/integrations/' }] : []),
       ...(sidebar['/manual/'] ? [{ text: 'Manual', link: '/manual/' }] : []),
     ],
     sidebar,

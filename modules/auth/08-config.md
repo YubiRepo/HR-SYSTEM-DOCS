@@ -96,3 +96,7 @@ Parameter konfigurasi modul Auth. Nilai bersifat contoh/rekomendasi — sesuaika
 | **development** | TTL lebih longgar, rate limit ringan, key dummy |
 | **staging** | Mirror produksi, data uji |
 | **production** | Kebijakan penuh, MFA enforced, monitoring aktif |
+
+## 9. Mode Platform Service
+
+`PLATFORM_ENABLED=true` menjadikan HR solution dari Platform Service: token, sesi, dan akun berasal dari platform, sehingga sebagian besar parameter token, password, dan sesi di atas tidak dipakai. Variabel `PLATFORM_*` (alamat platform, client, webhook, cache sesi) dan scope client yang dibutuhkan ada di [Integrasi Platform Service › Konfigurasi](../../integrations/platform/README.md#konfigurasi).
