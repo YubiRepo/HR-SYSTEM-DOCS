@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P5 selesai. |
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P6 selesai. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Platform Service (identitas, company, otorisasi, langganan) sudah siap dipakai solution. HR menjadi solution pertama. |
 | **Keputusan user** | (1) Pakai branch `platform-service-integration-1` di API dan backoffice (sudah berisi `development` per 2026-12-02). (2) Lingkungan baru **platform-dev** dengan database sendiri, terpisah dari dev utama dan staging. (3) Development lewat HTTP di IP LAN, tanpa HTTPS. (4) Kode tetap **dua mode lewat env** (`PLATFORM_ENABLED`); platform-dev dijalankan dari **git worktree** sendiri. (5) K2–K4 mengikuti usulan. |
@@ -189,6 +189,17 @@ Selesai bila: test adapter (token valid, sesi dicabut, company/member nonaktif, 
 - Menu apps dari `GET /auth/apps`; logout ikut mencabut sesi platform.
 - Sembunyikan halaman yang dipindah ke console: user, role, assignment, profil keamanan.
 - Halaman operator HR (`/platform/*`: tenant, billing, entitlement) tetap ada, belum dipakai di mode platform.
+
+**Hasil (2026-12-02):**
+- Login, callback, dan refresh SSO dari branch lama tetap dipakai; `NUXT_PUBLIC_PLATFORM_ENABLED=true` di `.env.platform-dev` backoffice.
+- **Company:** daftar dari `GET /auth/companies` platform, ganti lewat `switch-company`, lalu aplikasi dimuat ulang. Pemilih cabang disembunyikan karena token platform tidak membawa cabang; akses tetap mengikuti grant cabang.
+- **Menu user:** "Keamanan" membuka profil console; daftar aplikasi lain dari `GET /auth/apps` (yang belum dilanggan membuka halaman langganan console).
+- **Akun:** halaman Profil dan Keamanan menampilkan pemberitahuan dan tautan ke console; identitas dan nama tidak dapat diubah dari HR.
+- **Karyawan:** tab Akun menampilkan "Kelola di console" dan "Kirim ulang undangan atau aktivasi"; reset password, ubah identitas, dan "Tautkan akun yang sudah ada" disembunyikan. "Buat akun" sudah mengundang email yang punya akun platform, jadi tautan manual tidak diperlukan. Tautan aktivasi ditampilkan sekali di modal yang sama dengan password sementara.
+- **Pengaturan perusahaan:** tab Users dan Roles & Permissions membuka halaman member dan role company di console; URL lamanya dialihkan.
+- Halaman operator HR (`/platform/*`) tidak terjangkau karena user platform tidak pernah memegang role operator HR (K4).
+- Typecheck dan lint tidak bertambah (113 error typecheck dan 4 temuan lint yang sama sudah ada sebelumnya, tidak ada di file yang diubah).
+- Uji browser (Chrome headless, LAN HTTP): login console → SSO ke backoffice; nama company tampil; menu Keamanan; halaman Keamanan dan Profil; tab Akun karyawan; buat akun tanpa email menampilkan tautan aktivasi; tab Users/Roles ke console; dengan dua company, console meminta memilih company saat SSO, lalu ganti company dari backoffice berhasil dan tenant baru dibuat otomatis.
 
 ### P7 — Uji ujung ke ujung
 
