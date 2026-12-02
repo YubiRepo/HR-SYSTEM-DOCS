@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P6 selesai. |
+| **Status** | **Selesai 2026-12-02.** P0–P7 selesai; hasil uji di [hasil-uji.md](hasil-uji.md). |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Platform Service (identitas, company, otorisasi, langganan) sudah siap dipakai solution. HR menjadi solution pertama. |
 | **Keputusan user** | (1) Pakai branch `platform-service-integration-1` di API dan backoffice (sudah berisi `development` per 2026-12-02). (2) Lingkungan baru **platform-dev** dengan database sendiri, terpisah dari dev utama dan staging. (3) Development lewat HTTP di IP LAN, tanpa HTTPS. (4) Kode tetap **dua mode lewat env** (`PLATFORM_ENABLED`); platform-dev dijalankan dari **git worktree** sendiri. (5) K2–K4 mengikuti usulan. |
@@ -214,6 +214,8 @@ Di platform-dev, dengan dua company dan beberapa user:
 7. Dev utama dan staging tidak berubah.
 
 Hasil dicatat di `integrations/platform/hasil-uji.md`.
+
+**Hasil (2026-12-02):** ketujuh skenario lulus (34/34), regresi P3–P5 lulus, dan uji UI backoffice 5/5. Satu temuan diperbaiki: setelah company ditangguhkan, token masih diterima sampai cache sesi 30 detik habis. Kini webhook `company.updated` membuang cache sesi company itu (`ForgetCompany`), sehingga token ditolak dalam ±1,5 detik. Detail di [hasil-uji.md](hasil-uji.md).
 
 ---
 
