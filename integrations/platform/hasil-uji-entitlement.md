@@ -7,7 +7,7 @@
 | **Lingkungan** | platform-dev (HR API `:8112`, backoffice `:3133`, DB `hr_system_platform`), platform API `:8080`, console `:3331`, HTTP di IP LAN `192.168.1.29` |
 | **Versi** | HR API `0ab9405`, backoffice `d93b33c` (branch `platform-service-integration-2`), platform `main` `51ba3f8` |
 | **Keadaan platform** | Solution `hr-system` `access_mode = subscription`, `auto_subscribe` menyala; plan Free (default), Starter, Pro, Enterprise |
-| **Hasil** | **Lulus.** Uji E6 34/34; regresi P3 16/16, P4 9/9, P5 11/11, P7 34/34, E3 5/5, E4 17/17; UI P7 5/5, UI E5 5/5. |
+| **Hasil** | **Lulus.** Uji E6 34/34, kuota cabang (E-K2) 9/9; regresi P3 16/16, P4 9/9, P5 11/11, P7 34/34, E3 5/5, E4 17/17; UI P7 5/5, UI E5 5/5. |
 | **Rencana** | [plan-entitlement.md](plan-entitlement.md) fase E6 |
 
 ## 1. Cara uji
@@ -96,6 +96,20 @@ Repo `HR-SYSTEM-API` dan `HR-SYSTEM-BACKOFFICE` tetap di `development` tanpa per
 
 Skrip P3 dan P7 berlangganan Pro sebelum membuka HR, karena kursi Free (3) lebih kecil dari jumlah member yang mereka pakai.
 
+### 2.10 Kuota cabang (E-K2) dan impor lewat worker
+
+Company Free (batas 1 cabang terpakai) dengan cabang X dan Y dari console.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Karyawan pertama di X diterima; karyawan di Y ditolak 402 `LIMIT_EXCEEDED`; karyawan kedua di X diterima | Lulus |
+| Memindahkan satu dari dua karyawan X ke Y ditolak (butuh cabang kedua) | Lulus |
+| Memindahkan satu-satunya karyawan X ke Y diterima (cabang terpakai tetap 1) | Lulus |
+| Impor dua baris (X dan Y) dengan `create_account`: baris X masuk, baris Y ditolak batas cabang | Lulus |
+| Akun hasil impor dibuat di platform sebagai member dengan role `employee` | Lulus |
+
+Sebelum perbaikan T6, impor yang sama menolak **kedua** baris dengan "The tenant has no active subscription" (diuji dengan mengembalikan sementara `cmd/worker` ke versi lama).
+
 ## 3. Temuan selama E0–E6
 
 | # | Fase | Temuan | Perbaikan |
@@ -105,6 +119,7 @@ Skrip P3 dan P7 berlangganan Pro sebelum membuka HR, karena kursi Free (3) lebih
 | T3 | E2 | Gagal membuat akun karyawan hanya tercatat di log | Respons memuat `account_error` dan `account_error_code`; backoffice menampilkannya |
 | T4 | E4 | Job perpanjangan HR akan memproses 14 langganan lokal lama milik tenant platform | Query job memfilter tenant platform |
 | T5 | E5 | Ringkasan company memanggil `/entitlement/subscription` yang ditutup di mode platform | `/entitlement/me` memuat `plan_name` dan `trial_ends_at`; `useMyBilling` membentuk ringkasan darinya |
+| T6 | E-K2 | Worker tidak memakai mode platform: impor karyawan (berjalan di worker) membaca kuota dari langganan lokal sehingga setiap baris tenant platform ditolak, dan `create_account` akan membuat akun lokal | `cmd/worker` memasang sumber entitlement platform (dengan Redis), akun platform, dan kuota cabang di mode platform |
 
 ## 4. Beban ke platform
 
@@ -113,7 +128,8 @@ Selama ±15 menit E6 dan seluruh regresi, dari HR: 66 `GET .../entitlements`, 93
 ## 5. Batasan yang tersisa
 
 - Nama benefit tampil dalam bahasa Inggris (katalog HR berbahasa Inggris sejak awal).
-- **Kuota cabang (`max_branches`) belum ditegakkan di mode platform.** Keputusan E-K2 (menolak penempatan karyawan di cabang yang belum terpakai bila batas tercapai) sudah disetujui tetapi belum diimplementasikan; saat ini kuota cabang hanya ditampilkan. Jalurnya: buat karyawan, impor, dan mutasi cabang.
+- Pratinjau impor (cek file) belum memeriksa kuota cabang per baris; baris yang melewati batas baru ditolak saat impor dijalankan.
+- Kuota cabang dihitung dari cabang HR yang punya karyawan aktif, termasuk cabang "Default" lokal; console menampilkan jumlah cabang platform. Angkanya dapat berbeda.
 - Rekonsiliasi pemakaian berjalan di proses API, bukan worker; perubahan dari job latar terlihat di console paling lama satu jam kemudian.
 - Billing, invoice, dan pembayaran untuk tenant platform belum ada (menunggu billing platform).
 - Belum diuji di HTTPS, mobile, dan production; tenant dan langganan HR lama belum dimigrasi.

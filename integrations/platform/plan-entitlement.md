@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02.** E0–E6 selesai, hasil uji di [hasil-uji-entitlement.md](hasil-uji-entitlement.md). Tersisa: penegakan kuota cabang (E-K2) belum diimplementasikan. |
+| **Status** | **Selesai 2026-12-02.** E0–E6 dan kuota cabang (E-K2) selesai; hasil uji di [hasil-uji-entitlement.md](hasil-uji-entitlement.md). |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Integrasi identitas, company, dan otorisasi selesai ([plan.md](plan.md), [hasil-uji.md](hasil-uji.md)). HR masih membuat dan membaca langganan lokal, sehingga plan dan kuota belum mengikuti platform. |
 | **Batas** | Tanpa migrasi data: tidak ada impor langganan lama dan tidak ada mode banding. Dev utama dan staging tetap memakai langganan lokal. |
@@ -76,7 +76,7 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Platform tidak dapat dihubungi: pakai cache terakhir paling lama sampai `next_change_at`. Tanpa cache, kembalikan 503 dan jangan menganggap akses penuh (E-K4).
 - `GET /entitlement/me` dan `GET /entitlement/usage` dibaca dari adapter yang sama, dengan bentuk respons yang sama agar backoffice tidak berubah. `used` untuk `max_users` dan `max_branches` diambil dari respons platform.
 - Kursi: penolakan platform `DOMAIN_SEAT_LIMIT_REACHED` saat membuat akun karyawan dipetakan ke `LIMIT_EXCEEDED` (402). `EnsureQuota(max_users)` lokal di mode platform memakai `used` dari platform, agar pesan muncul sebelum karyawan dibuat.
-- `max_branches`: lihat E-K2 (**belum diimplementasikan**, lihat hasil E6).
+- `max_branches`: lihat E-K2 (dikerjakan setelah E6, lihat hasil E-K2).
 
 **Hasil (2026-12-02):**
 
@@ -157,7 +157,14 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 
 Hasil dicatat di `integrations/platform/hasil-uji-entitlement.md`.
 
-**Hasil (2026-12-02):** E6 34/34 dan seluruh regresi (P3–P7, E3, E4, UI P7, UI E5) lulus. Lima temuan selama E0–E6 sudah diperbaiki (ringkasan di [hasil-uji-entitlement.md](hasil-uji-entitlement.md) §3). Satu pekerjaan belum dilakukan: penegakan `max_branches` sesuai E-K2.
+**Hasil (2026-12-02):** E6 34/34 dan seluruh regresi (P3–P7, E3, E4, UI P7, UI E5) lulus. Lima temuan selama E0–E6 sudah diperbaiki (ringkasan di [hasil-uji-entitlement.md](hasil-uji-entitlement.md) §3). Penegakan `max_branches` (E-K2) dikerjakan sesudahnya:
+
+**Hasil E-K2 (2026-12-02):**
+
+- `careerpath.BranchSlots`: cabang yang sudah punya karyawan aktif selalu boleh; menempatkan karyawan di cabang yang belum terpakai memanggil `EnsureQuota(max_branches, terpakai, 1)`. Karyawan yang dipindah tidak dihitung di cabang asalnya. Hitungan lewat `PostgresEmployeeRepository.BranchUsage` (satu query).
+- Dipasang di buat karyawan (juga impor) dan `Applier.Apply` saat cabang berubah (mutasi langsung, persetujuan, mutasi terjadwal). Hanya di mode platform (`corehr.Module.EnforceBranchQuota`); di mode lokal batas cabang tetap ditegakkan saat cabang dibuat.
+- **Temuan T6:** worker belum memakai mode platform, padahal impor karyawan dan mutasi terjadwal berjalan di sana. Akibatnya impor tenant platform ditolak per baris ("no active subscription") dan `create_account` akan membuat akun lokal. `cmd/worker` kini memasang sumber entitlement platform (dengan Redis), akun platform, dan kuota cabang di mode platform.
+- Uji E2E 9/9 (buat karyawan, mutasi, impor dengan akun platform); regresi P4, P7, E6 lulus. Test unit `TestBranchSlots`, `TestCreateEmployee_BranchSlotRefused_NothingSaved`.
 
 ---
 
