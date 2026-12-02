@@ -78,6 +78,18 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Kursi: penolakan platform `DOMAIN_SEAT_LIMIT_REACHED` saat membuat akun karyawan dipetakan ke `LIMIT_EXCEEDED` (402). `EnsureQuota(max_users)` lokal di mode platform memakai `used` dari platform, agar pesan muncul sebelum karyawan dibuat.
 - `max_branches`: lihat E-K2.
 
+**Hasil (2026-12-02):**
+
+- Port `EntitlementSource` di `EntitlementQueries.compute`; di mode platform diisi adapter `platform/infrastructure/entitlement/platformsource` (`UsePlatformEntitlement`, dipasang di `cmd/api`). Gate, cek kuota, `/entitlement/me`, dan `/entitlement/usage` membaca platform tanpa perubahan di modul lain.
+- Pemetaan: `boolean` aktif bila `granted` dan `true`; `integer` aktif bila `granted` dan bukan 0, nilainya jadi kuota (`-1` tanpa batas); akses `none` mematikan semua. Status dan akhir periode langganan ikut dipetakan. `used` kursi dan cabang dari platform ditampilkan di `/entitlement/usage`.
+- Cache: Redis 60 detik yang sudah ada, kini juga tidak dipakai lewat `next_change_at` (`Entitlement.ValidUntil`). Dibuang oleh webhook `entitlement.changed`, `subscription.*`, `company.updated`, serta `company_member.*` dan `role_assignment.*` (pemakaian kursi). `ETag` tidak dipakai: isinya ikut berubah oleh pemakaian, sedangkan invalidasi lewat event sudah mencukupi.
+- Platform mati: salinan terakhir di Redis dipakai paling lama sampai `next_change_at` (atau 24 jam bila tidak ada); tanpa salinan 503 `PLATFORM_UNAVAILABLE`. Gate kini meneruskan kode error resolver, bukan selalu 500.
+- Kursi: cek awal lewat `POST .../entitlements/check` (dihitung platform saat dibaca), karena `used` di cache bisa tertinggal. Platform kini membedakan batas kursi (`SEAT_LIMIT_REACHED`) dari role ganda (`ERR_CONFLICT`); sebelumnya `AssignSystemRole` menelan keduanya sebagai "sudah punya role". Batas kursi dipetakan ke `LIMIT_EXCEEDED`.
+- Pembuatan akun karyawan tetap *best-effort* (perilaku lama): karyawan dibuat, akun tidak. Respons kini memuat `account_error` (mis. batas akun paket), seperti `compensation_error`.
+- Uji E2E (19/19): tanpa langganan `none` dan core-hr 402 `SUBSCRIPTION_INACTIVE`; langganan Free dari console terbaca ±1,5 detik, payroll 403 `FEATURE_NOT_IN_PLAN`; kursi ke-4 tanpa akun dan tanpa member platform baru; pemakaian akun 3/3 dari platform; override karyawan berlaku ±2 detik; ganti ke Pro membuka payroll ±2 detik; platform mati → salinan terakhir, lalu 503. Semua pengiriman webhook sukses.
+- Test unit baru: `platformsource` (pemetaan, fallback, tenant tanpa company), `TestResolve_PlatformSource`, `TestResolveError_KeepsCode`, `TestEntitlementsAndCheck`, `TestIsSeatLimit`, `account_error` di `create_employee_test`, invalidasi di `TestWebhook_Apply`.
+- **Sementara sampai E4:** company platform-dev tanpa langganan tidak dapat memakai HR (`none`), karena gate dan `auto_subscribe` baru dinyalakan di E4. Company uji perlu berlangganan lewat console; suite regresi P3–P7 dijalankan ulang setelah E4.
+
 ### E3 — Laporan pemakaian `[HR-API]`
 
 - `max_employees` (karyawan aktif) dan `max_devices` (mesin terdaftar) dilaporkan sebagai gauge lewat `PUT .../usage/{benefitCode}` setelah perubahan: buat, impor, offboarding, aktifkan kembali karyawan; daftar dan hapus mesin.
