@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P4 selesai. |
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P5 selesai. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Platform Service (identitas, company, otorisasi, langganan) sudah siap dipakai solution. HR menjadi solution pertama. |
 | **Keputusan user** | (1) Pakai branch `platform-service-integration-1` di API dan backoffice (sudah berisi `development` per 2026-12-02). (2) Lingkungan baru **platform-dev** dengan database sendiri, terpisah dari dev utama dan staging. (3) Development lewat HTTP di IP LAN, tanpa HTTPS. (4) Kode tetap **dua mode lewat env** (`PLATFORM_ENABLED`); platform-dev dijalankan dari **git worktree** sendiri. (5) K2–K4 mengikuti usulan. |
@@ -169,10 +169,18 @@ Selesai bila: test adapter (token valid, sesi dicabut, company/member nonaktif, 
 
 ### P5 — Webhook dari platform `[HR-API]`
 
-- Endpoint `POST /api/v1/platform/webhooks/platform-service`: verifikasi `X-Platform-Signature` (HMAC-SHA256 `timestamp.body`, toleransi waktu), idempotent per `X-Platform-Event-Id`.
+- Endpoint `POST /api/v1/integrations/platform/webhook` (di luar `/api/v1/platform/*` yang ditutup di mode platform): verifikasi `X-Platform-Signature` (HMAC-SHA256 `timestamp.body`, toleransi waktu), idempotent per `X-Platform-Event-Id`.
 - Event: `company.updated`, `branch.*`, `company_member.*`, `user.updated`, `user.sessions_revoked`, `role_assignment.*`, `role.permissions_changed`.
 - Efek: perbarui proyeksi, kosongkan cache sesi dan permission.
 - Cadangan: job worker membaca `GET /events` dengan cursor tersimpan, bila webhook tertinggal (retensi event platform 90 hari).
+
+**Hasil (2026-12-02):**
+- **Perubahan platform dibutuhkan dan dikerjakan:** event company, cabang, member, dan user sebelumnya hanya sampai ke solution yang dilanggan company, sehingga HR (`open`, tanpa langganan) tidak menerimanya. Kini solution `open` juga menerima event company yang memegang role-nya (lihat plan pasangan).
+- `platformapi.VerifyWebhook` (HMAC `timestamp.body`, toleransi 5 menit) dan `auth/infrastructure/platform/webhook.go`. Setiap event membaca ulang keadaan terkini (daftar cabang, member) atau menerapkan nilai idempoten, jadi kiriman ganda dan tidak berurutan aman; data yang belum pernah dilihat HR diabaikan.
+- Efek: `company.updated` → nama tenant; `branch.*` → seluruh daftar cabang; `company_member.*` → status anggota + cache sesi & permission user; `user.updated` → nama tampilan; `user.sessions_revoked` → cache sesi; `role_assignment.*`, `role.*` → cache permission (Redis).
+- `PLATFORM_WEBHOOK_SECRET` di env; kosong = endpoint tidak dilayani (peringatan di log). Webhook terdaftar di platform-dev untuk 14 jenis event.
+- Uji E2E 11/11, tiap perubahan sampai dalam 1–2,5 detik: ganti nama cabang, hapus cabang, ganti nama company, cabut role (hak HR hilang tanpa menunggu cache 60 detik), ganti nama user, tangguhkan member (token langsung ditolak tanpa menunggu cache sesi 30 detik), semua pengiriman sukses, kiriman tanpa tanda tangan 401.
+- Belum: cadangan `GET /events` bila webhook tertinggal. Platform mencoba ulang pengiriman gagal sampai 8 kali (maks. sekitar 6 jam per jeda); di luar itu, data tersinkron lagi saat login berikutnya.
 
 ### P6 — Backoffice `[HR-BO]`
 
