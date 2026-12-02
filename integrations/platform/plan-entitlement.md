@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan** (E0–E5 selesai). Keputusan E-K1–E-K5 mengikuti usulan. |
+| **Status** | **Disetujui 2026-12-02.** E0–E6 selesai, hasil uji di [hasil-uji-entitlement.md](hasil-uji-entitlement.md). Tersisa: penegakan kuota cabang (E-K2) belum diimplementasikan. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Integrasi identitas, company, dan otorisasi selesai ([plan.md](plan.md), [hasil-uji.md](hasil-uji.md)). HR masih membuat dan membaca langganan lokal, sehingga plan dan kuota belum mengikuti platform. |
 | **Batas** | Tanpa migrasi data: tidak ada impor langganan lama dan tidak ada mode banding. Dev utama dan staging tetap memakai langganan lokal. |
@@ -76,7 +76,7 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Platform tidak dapat dihubungi: pakai cache terakhir paling lama sampai `next_change_at`. Tanpa cache, kembalikan 503 dan jangan menganggap akses penuh (E-K4).
 - `GET /entitlement/me` dan `GET /entitlement/usage` dibaca dari adapter yang sama, dengan bentuk respons yang sama agar backoffice tidak berubah. `used` untuk `max_users` dan `max_branches` diambil dari respons platform.
 - Kursi: penolakan platform `DOMAIN_SEAT_LIMIT_REACHED` saat membuat akun karyawan dipetakan ke `LIMIT_EXCEEDED` (402). `EnsureQuota(max_users)` lokal di mode platform memakai `used` dari platform, agar pesan muncul sebelum karyawan dibuat.
-- `max_branches`: lihat E-K2.
+- `max_branches`: lihat E-K2 (**belum diimplementasikan**, lihat hasil E6).
 
 **Hasil (2026-12-02):**
 
@@ -156,6 +156,8 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 9. Dev utama tidak berubah; regresi P3–P7 lulus.
 
 Hasil dicatat di `integrations/platform/hasil-uji-entitlement.md`.
+
+**Hasil (2026-12-02):** E6 34/34 dan seluruh regresi (P3–P7, E3, E4, UI P7, UI E5) lulus. Lima temuan selama E0–E6 sudah diperbaiki (ringkasan di [hasil-uji-entitlement.md](hasil-uji-entitlement.md) §3). Satu pekerjaan belum dilakukan: penegakan `max_branches` sesuai E-K2.
 
 ---
 
