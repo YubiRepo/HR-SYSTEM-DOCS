@@ -5,7 +5,7 @@ HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun
 
 | | |
 |---|---|
-| **Status** | Identitas & otorisasi (P0–P7) dan entitlement (E0–E6, E-K2) selesai di platform-dev. Cabang aktif: rencana. |
+| **Status** | Identitas & otorisasi (P0–P7), entitlement (E0–E6, E-K2), dan cabang aktif (C1–C3) selesai di platform-dev. |
 | **Branch** | HR-SYSTEM-API & HR-SYSTEM-BACKOFFICE: `platform-service-integration-2` (berisi `-1`) |
 | **Lingkungan uji** | platform-dev (worktree `*-DEV-PLATFORM`, DB `hr_system_platform`, API `:8112`, backoffice `:3133`) |
 | **Platform** | `platform-service`: panduan integrasi di console `/docs` |
@@ -23,16 +23,16 @@ HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun
 
 | Modul | Mode lokal | Mode platform |
 |---|---|---|
-| **Auth** | Login, password, refresh, pilih tenant & cabang, user & role lokal | Token platform diverifikasi JWKS, sesi divalidasi ulang ke `GET /auth/me` (cache `PLATFORM_SESSION_CACHE_SECONDS`). Grant dari platform: scope company → `tenant`, cabang → `branch`, kunci self tetap `self`. Akun karyawan dibuat/diundang/ditangguhkan di platform. `GET /auth/me/branches` dari grant platform |
+| **Auth** | Login, password, refresh, pilih tenant & cabang, user & role lokal | Token platform diverifikasi JWKS, sesi divalidasi ulang ke `GET /auth/me` (cache `PLATFORM_SESSION_CACHE_SECONDS`). Grant dari platform: scope company → `tenant`, cabang → `branch`, kunci self tetap `self`. Cabang aktif dari claim `bid` platform (`ActiveBranchID`), grant dipersempit seperti mode lokal. Akun karyawan dibuat/diundang/ditangguhkan di platform. `GET /auth/me/branches` dari grant platform |
 | **RBAC** | Role & assignment lokal | Role sistem disinkron (`roles/sync`), assignment di console. Kunci yang dikelola console tidak disinkron: `users:*`, `roles:*`, `branch:write`, `entitlement:manage`, `billing:*` |
-| **Platform · tenant** | Provisioning & cabang lokal | Tenant per company (`EnsurePlatformTenant`), cabang disalin (`SyncBranches`), tanpa langganan lokal, tenant langsung `active` |
+| **Platform · tenant** | Provisioning, cabang lokal, cabang "Default" | Tenant per company (`EnsurePlatformTenant`), cabang disalin (`SyncBranches`), tanpa cabang "Default" lokal dan tanpa langganan lokal, tenant langsung `active`. Satu-satunya cabang aktif menjadi bawaan; dengan beberapa cabang `branch_id` wajib saat membuat karyawan |
 | **Platform · entitlement** | Dari langganan lokal | Dari `GET .../entitlements` platform (`platformsource`): cache Redis, dibuang webhook, tidak dipakai lewat `next_change_at`; platform mati → salinan terakhir, tanpa salinan `503 PLATFORM_UNAVAILABLE`. `/entitlement/me` memuat `plan_name`, `trial_ends_at` |
 | **Platform · billing** | Invoice, pembayaran, dunning | Tidak dipakai; endpoint ditutup, job worker melewati tenant platform |
 | **Core HR** | Kuota cabang saat cabang dibuat | Kuota cabang saat karyawan **ditempatkan** (buat, impor, mutasi; `BranchSlots`). Respons buat karyawan memuat `account_error` / `account_error_code` bila akun tidak dibuat |
 | **Kursi akun** | `max_users` dihitung lokal | Dihitung platform (`platform.members`); dicek lewat `entitlements/check`; `SEAT_LIMIT_REACHED` → `LIMIT_EXCEEDED` |
 | **Pemakaian** | Dihitung lokal | Juga dilaporkan ke platform (gauge `max_employees`, `max_devices`): setelah tulis sukses dan rekonsiliasi per jam di proses API |
 | **Worker** | — | Mode platform untuk impor karyawan dan mutasi terjadwal: entitlement platform, akun platform, kuota cabang |
-| **Backoffice** | Halaman login, pengguna, role, langganan, invoice | Login lewat console. Pengguna, role, langganan membuka console; tab Tagihan menampilkan plan & kuota; toast batas plan dengan tautan console; pop-up company menampilkan cabang sebagai informasi |
+| **Backoffice** | Halaman login, pengguna, role, langganan, invoice | Login lewat console. Pengguna, role, langganan membuka console; tab Tagihan menampilkan plan & kuota; toast batas plan dengan tautan console; pemilih cabang aktif memanggil `switch-branch` platform |
 
 ## Endpoint HR yang ditolak `403 PLATFORM_MANAGED`
 
@@ -77,7 +77,7 @@ Scope client: `users:read users:write org:read org:write authz:check roles:write
 
 ## Batasan
 
-- Cabang tidak dapat dipilih di backoffice: token platform berlaku untuk seluruh company. Rencana: [plan-cabang-aktif.md](./plan-cabang-aktif.md).
+- Admin dengan beberapa cabang yang memilih "Semua Cabang" melihat cabang pertamanya di daftar HR (perilaku lama HR); lihat [hasil-uji-cabang-aktif.md](./hasil-uji-cabang-aktif.md) §3.
 - Platform admin tidak dapat masuk HR untuk company yang bukan tempatnya menjadi member (butuh impersonation).
 - Tenant dan akun HR lama belum dimigrasi; platform-dev dimulai dari data kosong.
 - Invoice dan pembayaran untuk tenant platform belum ada (menunggu billing platform).
@@ -92,4 +92,5 @@ Scope client: `users:read users:write org:read org:write authz:check roles:write
 | [`hasil-uji.md`](./hasil-uji.md) | Hasil uji E2E integrasi (P7) |
 | [`plan-entitlement.md`](./plan-entitlement.md) | Rencana entitlement dari platform (E0–E6, E-K2) beserta hasil per fase |
 | [`hasil-uji-entitlement.md`](./hasil-uji-entitlement.md) | Hasil uji E2E entitlement dan kuota cabang |
-| [`plan-cabang-aktif.md`](./plan-cabang-aktif.md) | Rencana cabang aktif dari platform (draf) |
+| [`plan-cabang-aktif.md`](./plan-cabang-aktif.md) | Rencana cabang aktif dari platform (C1–C3) |
+| [`hasil-uji-cabang-aktif.md`](./hasil-uji-cabang-aktif.md) | Hasil uji cabang aktif dan cabang bawaan |
