@@ -3,10 +3,10 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0 selesai (menunggu migrasi & seeder oleh user). |
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan.** P0–P4 selesai. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Platform Service (identitas, company, otorisasi, langganan) sudah siap dipakai solution. HR menjadi solution pertama. |
-| **Keputusan user** | (1) Pakai branch `platform-service-integration-1` di API dan backoffice (sudah berisi `development` per 2026-12-02). (2) Lingkungan baru **platform-dev** dengan database sendiri, terpisah dari dev utama dan staging. (3) Development lewat HTTP di IP LAN, tanpa HTTPS. (4) **Satu repo, dua mode lewat env** (`PLATFORM_ENABLED`), tanpa worktree. (5) K2–K4 mengikuti usulan. |
+| **Keputusan user** | (1) Pakai branch `platform-service-integration-1` di API dan backoffice (sudah berisi `development` per 2026-12-02). (2) Lingkungan baru **platform-dev** dengan database sendiri, terpisah dari dev utama dan staging. (3) Development lewat HTTP di IP LAN, tanpa HTTPS. (4) Kode tetap **dua mode lewat env** (`PLATFORM_ENABLED`); platform-dev dijalankan dari **git worktree** sendiri. (5) K2–K4 mengikuti usulan. |
 | **Pasangan** | Sisi platform: `platform-service/docs/plan/hr-integration.md` |
 | **Berbeda dari** | [Integrasi Jewelry](../jewelry/README.md). Polanya mirip (HR menjadi resource server), tetapi identity provider-nya Platform Service, bukan Jewelry. Kedua branch berjalan terpisah. |
 
@@ -14,8 +14,8 @@
 
 | Tag | Path | Branch |
 |---|---|---|
-| `[HR-API]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-API` | `platform-service-integration-1` |
-| `[HR-BO]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-BACKOFFICE` | `platform-service-integration-1` |
+| `[HR-API]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-API-DEV-PLATFORM` (worktree) | `platform-service-integration-1` |
+| `[HR-BO]` | `/home/yubi/Data/projects/easy-hr/HR-SYSTEM-BACKOFFICE-DEV-PLATFORM` (worktree) | `platform-service-integration-1` |
 | `[PS]` | `/home/yubi/Data/projects/platform-service` | `main` (referensi; perubahan platform dicatat di plan pasangannya) |
 
 Aturan kerja: commit hanya bila diminta; migrasi dan seeder ditulis tetapi **dijalankan user**; setiap fase diakhiri test dan laporan.
@@ -67,7 +67,7 @@ Browser ──► Console platform (login, pilih company, kelola member/role)
 
 Tujuan: stack kedua yang tidak berbagi data, container, maupun build dengan dev utama.
 
-> **K1 (diputuskan):** satu folder repo untuk dua stack. Mode dipilih lewat env (`PLATFORM_ENABLED`, `NUXT_PUBLIC_PLATFORM_ENABLED`), bukan branch. Konsekuensi: dev utama juga menjalankan kode branch yang sedang aktif; backoffice platform-dev memakai folder build `.nuxt-pdev`.
+> **K1 (diputuskan):** platform-dev dijalankan dari git worktree `HR-SYSTEM-API-DEV-PLATFORM` dan `HR-SYSTEM-BACKOFFICE-DEV-PLATFORM` (branch integrasi); repo utama tetap di `development`. File yang diabaikan git (`.env.platform-dev`, `certs/`) hanya ada di worktree. Platform-dev memakai **kunci JWT lokal sendiri**, bukan milik dev utama.
 
 | File | Isi |
 |---|---|
@@ -95,23 +95,34 @@ Alamat (LAN): BO `http://192.168.1.29:3133`, API `http://192.168.1.29:8112`, pla
 
 Selesai bila: `make pdev-up` menyalakan stack, migrasi dan seeder dijalankan user ke `hr_system_platform`, dan dev utama tetap berjalan tanpa perubahan.
 
-**Hasil (2026-12-02):** compose kedua repo valid; Postgres, Redis, RabbitMQ, dan SeaweedFS platform-dev menyala dengan volume sendiri, bucket dibuat; database `hr_system_platform` masih kosong; backoffice platform-dev menjawab di `:3133`; dev utama (`:8111`, `:3132`) tidak berubah. `app` dan `worker` platform-dev dinyalakan setelah migrasi. `PLATFORM_ENABLED` masih `false` sampai P1.
+**Hasil (2026-12-02):** compose kedua repo valid; Postgres, Redis, RabbitMQ, dan SeaweedFS platform-dev menyala dengan volume sendiri, bucket dibuat; database `hr_system_platform` masih kosong; backoffice platform-dev menjawab di `:3133`; dev utama (`:8111`, `:3132`) tidak berubah. Setelah worktree dibuat, container platform-dev dipindah agar me-mount folder worktree. `app` dan `worker` platform-dev dinyalakan setelah migrasi. `PLATFORM_ENABLED` masih `false` sampai P1.
 
 ### P1 — Pendaftaran HR di platform `[PS]` (lewat console, oleh platform admin)
 
 Langkahnya ditulis di plan pasangan. Hasil yang dipakai HR: solution `hr-system`, client service, dan redirect URI `http://192.168.1.29:3133/auth/callback`. Secret client hanya tampil sekali; simpan langsung ke `.env.platform-dev`.
 
+**Hasil (2026-12-02):** dijalankan lewat API platform. Solution `hr-system` (`open`), URL aplikasi `http://192.168.1.29:3133/`, redirect URI di atas, client `cli_0cc7acbb67ee41d01a2f4f57` (`users:*`, `org:*`, `authz:check`, `roles:write`, `catalog:sync`, `events:read`). `PLATFORM_CLIENT_ID`/`SECRET` sudah di `.env.platform-dev` worktree API. `PLATFORM_ENABLED` tetap `false` sampai P3, karena pemetaan user di branch masih rusak. Webhook didaftarkan di P5.
+
 ### P2 — Katalog permission dan role `[HR-API]`
 
 - `catalog.go`: `permissions/sync` dengan **grup** (13 grup HR, urutan menu) dan `allowed_scopes`:
-  - key self-service (`employees:self`, `attendance:self`, `leave:self`, `payslip:self`, `directory:self`) → `["company"]`; HR tetap memaknainya `self`;
-  - key lain → `["company", "branch"]`;
+  - semua key → `["company", "branch"]`; key self-service (`employees:self`, `attendance:self`, `leave:self`, `payslip:self`, `directory:self`) tetap dimaknai `self` oleh HR di level mana pun;
   - key `platform_*` tidak dikirim (milik console operator HR, tidak bermakna di company platform).
 - Ganti `BootstrapGlobalRoles` dengan `roles/sync` (role sistem, token service, tanpa token admin): `tenant_admin` (ditandai `grant_to_company_admin`, sehingga pembuat company otomatis memegangnya), `branch_admin` (permission ber-scope `branch`), `employee`.
 - Versi katalog dihitung dari isi, sehingga sync idempotent. Dijalankan saat start API (bila `PLATFORM_ENABLED`) dan lewat `make pdev-platform-sync`.
 - Hapus `cmd/platform-bootstrap` dan `make dev-platform-bootstrap`.
 
 Selesai bila: setelah sync, console menampilkan permission HR per grup dan tiga role sistem; sync kedua tidak mengubah apa pun.
+
+**Hasil (2026-12-02):**
+- `platformapi`: `SyncPermissions(Catalog)` (grup + `allowed_scopes`) dan `SyncRoles`; pemanggilan admin lama (`LoginPassword`, `CreateGlobalRole`, `ReplaceRolePermissions` dengan `permission_codes`) dihapus.
+- `auth/infrastructure/platform/catalog.go`: katalog dan role dibangun dari `PermissionCatalog` dan template role kode; versi berupa hash isi. `bootstrap.go` dan `cmd/platform-bootstrap` dihapus, diganti `cmd/platform-sync` (`make pdev-platform-sync`, cukup token service). API menjalankan sync yang sama saat start bila `PLATFORM_ENABLED`.
+- Pemetaan scope role: `tenant` → `company`, `branch` → `branch`; key self mengikuti level role (`branch_admin` seluruhnya `branch`, sehingga dapat di-assign admin level cabang).
+- Berbeda dari rencana: key self-service juga diizinkan di `branch`, bukan hanya `company`, agar role cabang tidak tercampur level.
+- Sync ke platform-dev: 9 grup, 43 permission, 3 role sistem (`tenant_admin` 37 permission `company`, ditandai untuk `company_admin`; `branch_admin` 24 `branch`; `employee` 5 `company`). Satu company yang sudah ada langsung mendapat `tenant_admin` untuk pemiliknya. Sync kedua: `changed=false`.
+- Test: `catalog_test.go` (grup, scope, role, versi stabil) dan `client_test.go` (`TestSync_*`).
+
+**Catatan untuk P3:** grup Company Settings masih memuat `users:*`, `roles:*`, `branch:write`, `billing:*`, dan `entitlement:*`. Di mode platform, user, role, dan cabang dikelola console; key ini perlu diputuskan: tetap disinkron (mengatur menu HR) atau dikeluarkan.
 
 ### P3 — Identitas, company, dan cabang `[HR-API]`
 
@@ -126,12 +137,35 @@ Selesai bila: setelah sync, console menampilkan permission HR per grup dan tiga 
 
 Selesai bila: test adapter (token valid, sesi dicabut, company/member nonaktif, scope tak dikenal, email belum terverifikasi) hijau, dan login lewat SSO menghasilkan tenant, user, member, dan cabang yang benar.
 
+**Hasil (2026-12-02):**
+- Migrasi `20261202100717_platform_user_global` (index unik global `users.platform_user_id`).
+- `user_link.go` ditulis ulang untuk user global + `tenant_members`; penautan lewat email hanya bila `email_verified_at` terisi; email yang sudah dipakai akun lain → user dibuat tanpa email.
+- Grant: `company` → tenant, `branch` → cabang lokal, scope lain dibuang dengan peringatan log.
+- `SyncBranches` menyamakan nama dan status; cabang yang hilang dari platform dinonaktifkan; cabang default tidak disentuh.
+- `users:*`, `roles:*`, `branch:write` dikeluarkan dari katalog dan role (di platform menjadi `deprecated`; role sistem kini 31/22/5 permission).
+- `BlockLocalIdentityEndpoints` diperbarui: login, sesi lokal, password, kelola user & undangan, ubah profil, signup, operator console (`/api/v1/platform/*` kecuali webhook pembayaran), tulis RBAC dan cabang.
+- **Bug dari merge `development` diperbaiki:** `ProvisionTenantUseCase` mewajibkan admin lokal, sehingga tenant untuk company platform selalu gagal dibuat. Admin kini dilewati bila email admin kosong.
+- Uji E2E lewat API di platform-dev, 16/16 lulus: login HR memilih company otomatis; tenant, user, anggota, dan dua cabang terbentuk; pemilik company otomatis HR Admin tanpa key console; `branch_admin` hanya mendapat hak di cabangnya; akun HR lama dengan email sama tidak diambil alih akun yang emailnya belum terverifikasi; empat endpoint lokal ditolak `PLATFORM_MANAGED`.
+- `go test ./...` lulus kecuali dua test yang juga gagal di `development` murni (terjemahan dua pesan, `clear_fields` di self-service).
+
+**Catatan untuk P5:** keanggotaan dan tenant di-cache per proses API. Akses tetap ditegakkan platform di setiap request (`/auth/me`), tetapi status `tenant_members` dan nama cabang di HR baru berubah lewat webhook.
+
 ### P4 — Akun karyawan `[HR-API]` `[HR-BO]`
 
 - `CreateEmployeeAccount` di mode platform membuat akun lewat `POST /companies/{cid}/users` (token service `users:write`), dengan aktivasi lewat email atau tautan dari platform, lalu menautkan `employees.user_id`.
 - Akun yang sudah ada di platform diundang lewat `POST /companies/{cid}/members`.
-- Menonaktifkan karyawan → mengeluarkan member di platform (role ikut dicabut).
+- Menonaktifkan karyawan (offboarding dengan cabut akses) → member **ditangguhkan** di platform (role tetap, dapat dipulihkan), sama dengan perilaku lokal HR.
 - Reset password karyawan oleh HR admin memakai endpoint reset company di platform (bila admin memegang hak atas akun itu).
+
+**Hasil (2026-12-02):**
+- `auth.Contract` `CreateUser`, `SuspendMember`, `AssignSystemRole`, dan `ResendInvitation` diteruskan ke platform di mode platform (`userports.PlatformAccounts`, `auth/infrastructure/platform/accounts.go`), lalu hasilnya dicerminkan ke `users` dan `tenant_members`. Core-hr tidak berubah selain port `CreateUser` yang kini membawa nama karyawan (platform mewajibkannya).
+- Akun baru: `POST /companies/{cid}/users` dengan aktivasi `link` (tautan dikembalikan sekali sebagai `activation_link`, pengganti `temp_password`) atau `email`. Email yang sudah punya akun → diundang (`invited`); sudah anggota → dipakai apa adanya.
+- Role `employee` diberikan di platform; offboarding menangguhkan member; kirim ulang undangan lewat platform.
+- Email karyawan baru masuk ke `users` lokal setelah terverifikasi di platform (aktivasi lewat tautan admin tidak memverifikasi email).
+- Bug ditemukan saat uji dan diperbaiki: tipe parameter status di upsert `tenant_members` membuat login gagal (503).
+- Uji E2E 9/9: karyawan + akun + tautan aktivasi, member platform aktif tanpa password, role `employee`, aktivasi lalu login HR ke user lokal yang sama, undangan akun yang sudah ada, kirim ulang undangan, offboarding menangguhkan member di platform dan HR, token karyawan ditolak setelah cache sesi (30 detik) habis. Uji P3 diulang: 16/16.
+
+**Catatan untuk P6:** menautkan karyawan ke akun yang sudah ada (`link-account`) memakai daftar user lokal, yang di mode platform tidak lagi dapat dibuka (`users:*` dikelola console). Pemilihnya perlu daftar member dari platform.
 
 ### P5 — Webhook dari platform `[HR-API]`
 
@@ -178,7 +212,7 @@ Hasil dicatat di `integrations/platform/hasil-uji.md`.
 
 | # | Pertanyaan | Usulan |
 |---|---|---|
-| K1 | Worktree terpisah, atau satu folder repo untuk dua stack? | **Diputuskan:** satu folder, mode lewat env |
+| K1 ✓ | Worktree terpisah, atau satu folder repo untuk dua stack? | **Diputuskan:** worktree |
 | K2 ✓ | Tenant HR lama ikut dipindah ke platform? | Belum; platform-dev mulai dari data kosong |
 | K3 ✓ | Role sistem HR di platform: `tenant_admin`, `branch_admin`, `employee` saja? | Ya; role lain sebagai role custom company |
 | K4 ✓ | Halaman operator HR (`/platform/*`) di mode platform: disembunyikan atau tetap? | Disembunyikan sampai fase entitlement |
