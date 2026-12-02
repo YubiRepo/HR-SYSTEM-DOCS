@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Status** | **Disetujui 2026-12-02, sedang dikerjakan** (E0–E4 selesai). Keputusan E-K1–E-K5 mengikuti usulan. |
+| **Status** | **Disetujui 2026-12-02, sedang dikerjakan** (E0–E5 selesai). Keputusan E-K1–E-K5 mengikuti usulan. |
 | **Tanggal** | 2026-12-02 |
 | **Pemicu** | Integrasi identitas, company, dan otorisasi selesai ([plan.md](plan.md), [hasil-uji.md](hasil-uji.md)). HR masih membuat dan membaca langganan lokal, sehingga plan dan kuota belum mengikuti platform. |
 | **Batas** | Tanpa migrasi data: tidak ada impor langganan lama dan tidak ada mode banding. Dev utama dan staging tetap memakai langganan lokal. |
@@ -131,6 +131,17 @@ Langkah 1 dan 4 plan platform: tambah scope client HR `entitlements:read` dan `u
 - Pesan `LIMIT_EXCEEDED`, `FEATURE_NOT_IN_PLAN`, dan `SUBSCRIPTION_READ_ONLY` memberi tautan ke halaman langganan console.
 - Callback SSO yang mendapat 403 `SUBSCRIPTION_REQUIRED` menampilkan halaman penjelasan dengan tautan console, bukan error mentah.
 - Halaman operator plan, benefit, dan langganan lintas tenant tetap disembunyikan (K4).
+
+**Hasil (2026-12-02):**
+
+- API: `/entitlement/me` di mode platform memuat `plan_name` (dari `GET /plans/{id}` platform, di-cache 10 menit) dan `trial_ends_at`. Respons buat karyawan memuat `account_error_code` (mis. `LIMIT_EXCEEDED`) di samping `account_error`.
+- `useMyBilling`: di mode platform tidak memanggil `/entitlement/subscription`, `/entitlement/plans`, `/billing/*`; `subscription` dibentuk dari `/entitlement/me`, sehingga ringkasan company (plan dan status) berjalan tanpa diubah.
+- Tab Tagihan: plan, status, akhir periode, dan trial dari platform; tombol **Kelola langganan di console** (`/companies/{id}/subscriptions`); pemberitahuan bahwa langganan dikelola di console; fitur dan kuota dengan pemakaian (akun dan cabang dihitung platform). Siklus, kursi, tarif, invoice, pembayaran, ganti plan, dan pilihan trial lokal disembunyikan. Peringatan akses `read_only`/`none` diberi tombol ke console.
+- `notifyPlanLimit` (dipanggil `useApiClient`): `LIMIT_EXCEEDED`, `FEATURE_NOT_IN_PLAN`, `SUBSCRIPTION_READ_ONLY`, `SUBSCRIPTION_INACTIVE` di mode platform memunculkan satu toast **Batas plan langganan** dengan tombol ke console (sekali per kode per 15 detik); pesan layar asal tetap tampil. Buat karyawan yang akunnya tidak dibuat menampilkan peringatan `account_error`.
+- SSO saat company tidak berlangganan sudah ditangani console (`/authorize` menampilkan tombol ke halaman langganan), sehingga callback backoffice tidak diubah.
+- Uji UI (5/5, akun Free dengan kursi penuh): SSO ke backoffice; ringkasan menampilkan plan Free; tab Tagihan menampilkan Free, tombol console dengan tautan tepat, tanpa bagian invoice; kuota akun 3/3; halaman payroll memunculkan toast batas plan dengan tombol console. Tidak ada panggilan ke endpoint langganan/billing yang ditutup.
+- Typecheck backoffice 113 error, sama persis dengan sebelum E5; lint file yang diubah hanya 2 error lama (`err: any`).
+- Catatan: nama kuota tampil dalam bahasa Inggris ("Active Employees") karena katalog benefit HR berbahasa Inggris sejak awal.
 
 ### E6 — Uji ujung ke ujung
 
