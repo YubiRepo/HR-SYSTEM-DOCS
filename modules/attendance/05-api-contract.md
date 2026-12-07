@@ -58,6 +58,7 @@ Prefix `/api/v1/attendance`. Envelope standar HRMS. Dijaga Entitlement (fitur `a
 | POST | `/attendance/overtime/{id}/cancel` | Batalkan atas nama karyawan (HR), dibatasi cabang | `attendance:write` |
 | — | `/attendance/overtime-rules…`, `/attendance/overtime/transactions…` | Overtime rule & transaksi — lihat [13 §9](./13-overtime-management.md#9-api) | |
 | GET | `/attendance/summary` | Rekap periode (untuk Payroll) | `attendance:read` |
+| GET | `/attendance/summary/matrix` | Rekap periode dalam format matrix laporan payroll (grouping, subtotal, grand total); `?format=xlsx` untuk download Excel — lihat §3a | `attendance:read` |
 | GET | `/attendance/daily-stats` | Jumlah record per tanggal (`date_from`, `date_to` wajib, maks. 92 hari; opsional `branch_id`): `on_time`, `late`, `other` (masuk di hari libur), `absent`, `incomplete` | `attendance:read` |
 
 ---
@@ -321,7 +322,52 @@ Catatan perhitungan:
 - Counter jenis hari (`holiday_count`, `day_off_count`, `scheduled_days`) mengandalkan setiap hari punya record — dijamin oleh evaluasi periode (`POST /attendance/records/evaluate`, sampai kemarin).
 - `actual_work_minutes` tidak menghitung hari dengan auto clock-out.
 - Blok `leave` diambil dari modul Leave (cuti approved, hanya hari di dalam rentang, pro-rata per hari kerja) — angka yang sama dengan `paid_leave_days` / `unpaid_days` / `leave_days_<KODE>` di payroll. Muncul bila `date_from` & `date_to` terisi.
-- Rekap ini adalah data **mentah** yang disediakan Attendance; Payroll mengadaptasinya menjadi variabel formula (payroll `07` §1.1). UI-nya: Attendance → **Payroll Rekap Summary** (filter periode/cabang, satu kolom per variabel, pilihan display, export CSV).
+- Rekap ini adalah data **mentah** yang disediakan Attendance; Payroll mengadaptasinya menjadi variabel formula (payroll `07` §1.1). UI-nya: Attendance → **Payroll Rekap Summary** (dibaca lewat §3a).
+
+### 3a. GET /attendance/summary/matrix
+
+Angka yang sama dengan §3, disusun seperti laporan register payroll (`/payroll/reports/register`): satu baris per karyawan, satu kolom per variabel formula payroll, dikelompokkan dengan subtotal dan grand total. Ini **alat cek sebelum run payroll**, bukan laporan final — angkanya live dan masih bisa berubah sampai periode dikunci.
+
+Query:
+
+| Param | Keterangan |
+|---|---|
+| `date_from`, `date_to` | Wajib (atau `period=YYYY-MM`) |
+| `branch_id` | Opsional; dibatasi scope cabang pemanggil |
+| `org_unit_id` | Opsional; unit tersebut + semua sub-unitnya. Dengan filter ini, grup department di-roll up ke anak langsung unit tersebut |
+| `group_by` | `department` (default), `branch`, `none` |
+| `format` | `xlsx` → download Excel; selain itu JSON |
+| `sections` | Khusus xlsx: daftar section kolom dipisah koma (`presence,punctuality,dayTypes,overtime,otComponents,leave,leaveTypes,shifts`); kosong = semua |
+| `hide_empty` | Khusus xlsx: `true` membuang kolom yang nol untuk semua karyawan |
+| `duration` | Khusus xlsx: `hours` menampilkan kolom menit dalam jam |
+
+Response (JSON):
+
+```json
+{
+  "date_from": "2026-11-01", "date_to": "2026-11-30",
+  "org_unit": { "id": "…", "name": "Operations" },
+  "group_by": "department",
+  "columns": [
+    { "key": "present_days", "label": "Hadir", "section": "presence", "unit": "days" },
+    { "key": "ot_min_OT1", "label": "Lembur OT1", "section": "otComponents", "unit": "minutes", "code": "OT1" },
+    { "key": "shift_days_PAGI", "label": "Shift PAGI", "section": "shifts", "unit": "days", "code": "PAGI", "shift_id": "…" }
+  ],
+  "groups": [
+    { "key": "…", "label": "Ops North",
+      "rows": [ { "employee_id": "…", "employee_number": "E001", "full_name": "Ani", "department": "Ops North", "branch": "Jakarta", "pending_review": 0, "values": [20, 90, 18] } ],
+      "subtotal": [20, 90, 18] }
+  ],
+  "total": [20, 90, 18],
+  "employees": 1,
+  "pending_review": 0
+}
+```
+
+- `columns[].key` = nama variabel payroll; `values`, `subtotal`, `total` sejajar dengan `columns`. Satuan mentah (menit tetap menit).
+- Label kolom & label grup "Semua karyawan" / "Tanpa departemen" / "Tanpa cabang" mengikuti `Accept-Language`.
+- `pending_review` = transaksi lembur yang masih menunggu review; selama > 0, run payroll untuk rentang ini ditolak.
+- XLSX: layout sama dengan laporan payroll (judul, baris periode/filter, header label + satuan dengan nama variabel di baris kedua, baris grup, subtotal, grand total, freeze pane).
 
 `GET /attendance/overtime/transactions/summary` menerima `period=YYYY-MM` atau `date_from`/`date_to` dan kini juga mengembalikan `weighted_minutes`.
 

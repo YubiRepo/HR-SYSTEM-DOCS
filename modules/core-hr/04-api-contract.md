@@ -68,6 +68,7 @@ Job terjadwal harian (`core_hr.contract.expiry_check`) menandai kontrak yang lew
 | GET | `/org-units/{id}` | Detail unit + anak | `org:read` |
 | PATCH | `/org-units/{id}` | Ubah unit | `org:write` |
 | DELETE | `/org-units/{id}` | Hapus/nonaktifkan unit | `org:write` |
+| PUT | `/org-units/order` | Atur urutan unit di antara saudara (satu induk) | `org:write` |
 | GET | `/org-units/{id}/employees` | Karyawan dalam unit | `employees:read` |
 | GET | `/org-chart` | Struktur organisasi utuh | `org:read` |
 
@@ -454,6 +455,14 @@ Klien lalu `PUT` file langsung ke `presign_url`.
 **Hapus — `DELETE /org-units/{id}`** → `204`; **Error:** `409 ORG_UNIT_NOT_EMPTY` bila masih ada anak/karyawan.
 
 **Karyawan di unit — `GET /org-units/{id}/employees`** → daftar (mendukung `?recursive=true`).
+
+**Urutan unit — `PUT /org-units/order`** → menyimpan urutan anak-anak satu induk (dipakai UI drag & drop di halaman Organisasi).
+```json
+{ "parent_id": "org_00H8...", "ids": ["org_0BH8...", "org_0AH8..."] }
+```
+`parent_id` dikosongkan/dihilangkan untuk unit puncak. `ids` wajib memuat **semua** anak langsung induk itu, masing-masing tepat sekali (aktif maupun nonaktif) — bila tidak, `422 VALIDATION_ERROR` ("reload and try again"). Respons `200` `{ "ids": [...] }`; `sort_order` diberi nomor `1..n` sesuai urutan.
+
+Setiap respons unit memuat `sort_order` (posisi di antara saudara, mulai 1). Unit baru dan unit yang dipindah ke induk lain ditaruh di urutan terakhir. Semua daftar unit, `/org-chart`, dan pohon org diurutkan `sort_order` lalu `name`. Laporan yang dikelompokkan per departemen (register payroll, rekap absensi `/attendance/summary/matrix`) menampilkan grup sesuai urutan pohon ini (pre-order: induk lalu anak-anaknya); grup "tanpa departemen" selalu paling akhir.
 
 ---
 

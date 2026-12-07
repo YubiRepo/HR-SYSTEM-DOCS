@@ -95,6 +95,7 @@ Selain field standar, **tiap tenant dapat mendefinisikan field sendiri** untuk k
 | `name` | string | Nama unit |
 | `type` | enum | `division`, `department`, `team` (fleksibel) |
 | `head_employee_id` | string (FK, nullable) | Pimpinan unit |
+| `sort_order` | int | Posisi di antara saudara (1..n); urutan pohon org & grup departemen di laporan |
 | `is_active` | boolean | |
 
 ### 2.3 `positions` (milik tenant, sama seperti `org_units`)
