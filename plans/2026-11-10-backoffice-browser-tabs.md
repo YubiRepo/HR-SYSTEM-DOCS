@@ -3,323 +3,374 @@
 
 | | |
 |---|---|
-| **Status** | **Rencana — belum dikerjakan.** |
-| **Tanggal** | 2026-11-10 (direvisi 2026-11-13: disesuaikan dengan kode backoffice per commit `41bb60e`, terutama fitur persistensi state halaman dari commit `f099ef4`) |
+| **Status** | **Diimplementasikan 2026-12-07 (belum di-commit), menunggu uji browser.** Fase 1–4 selesai di kode; lint & typecheck bersih untuk file yang disentuh. Item spike Fase 0 dan skenario §13 belum diuji di browser. Pertanyaan §15 diputuskan memakai rekomendasi. Catatan implementasi di §0.1. |
+| **Tanggal** | 2026-11-10. Revisi 1: 2026-11-13 (commit `41bb60e`, persistensi state halaman `f099ef4`). **Revisi 2: 2026-12-07** — diverifikasi ulang ke backoffice `ff7d4ff` (116 commit sesudah revisi 1) dan ke internal Nuxt 4.5.2; ringkasan perubahan di §0. |
 | **Pemicu** | Admin ingin membuka beberapa halaman sekaligus dalam satu sesi backoffice, masing-masing dengan konteks data sendiri (mis. dua tab Leave Request dengan filter berbeda), tanpa login ulang dan tanpa keluar dari satu sesi auth/authz. Perilaku tab meniru tab browser: buka, switch, tutup, dan state halaman tetap hidup saat berpindah tab. |
-| **Keputusan user** | (1) Strip tab diletakkan **di bawah AppNavbar** (di atas body halaman) — lihat pertanyaan awal. (2) State halaman **disimpan penuh** lewat KeepAlive, termasuk filter dan fetch yang sedang berjalan. (3) Tab boleh **duplikat untuk menu yang sama** asalkan filter state-nya berbeda. (4) Tab **dibuat hanya saat "open new tab"**; navigasi biasa memindahkan tab aktif. (5) **Tanpa pinned home tab.** (6) Ikon & label tab diambil dari **sidebar**. (7) Ganti cabang **me-reset semua tab**. (8) Daftar tab **bertahan saat reload** (sessionStorage) untuk semua portal (`/platform`, `/tenants`, `/ess`). |
-| **Modul terdampak** | Hanya HR-SYSTEM-BACKOFFICE (layout, navbar, routing). Tidak ada perubahan API/backend dan tidak ada perubahan kontrak auth/authz. |
+| **Keputusan user** | (1) Strip tab diletakkan **di bawah AppNavbar** (di atas body halaman). (2) State halaman **disimpan penuh** lewat KeepAlive, termasuk filter dan fetch yang sedang berjalan. (3) Tab boleh **duplikat untuk menu yang sama** asalkan filter state-nya berbeda. (4) Tab **dibuat hanya saat "open new tab"**; navigasi biasa memindahkan tab aktif. (5) **Tanpa pinned home tab.** (6) Ikon & label tab diambil dari **sidebar**. (7) Ganti cabang **me-reset semua tab**. (8) Daftar tab **bertahan saat reload** (sessionStorage) untuk semua portal (`/platform`, `/tenants`, `/ess`). |
+| **Modul terdampak** | Hanya HR-SYSTEM-BACKOFFICE (layout, navbar, routing, store user). Tidak ada perubahan API/backend dan tidak ada perubahan kontrak auth/authz. |
 | **Repo terkait** | HR-SYSTEM-BACKOFFICE (utama), HR-SYSTEM-DOCS |
 | **Mengubah keputusan** | Tidak mengubah dokumen modul mana pun. Dokumen ini menambah lapisan UI/routing di atas arsitektur navigasi yang sudah ada (lihat `CLAUDE.md` backoffice: "sidebar hanya, tanpa top nav duplikat"). |
 
 ---
 
+## 0. Perubahan revisi 2 (2026-12-07)
+
+| # | Temuan saat verifikasi | Dampak ke rencana |
+|---|---|---|
+| R1 | Sudah ada `app/utils/pageKey.ts` (`pageKeyByPath`, `pageKeyByFullPath`) dari `ce6711e`: **page-key wajib fungsi stabil**, bukan arrow inline — arrow baru tiap re-render (mis. ganti bahasa) dianggap ganti key dan memicu loading bar yang tidak pernah selesai. | Snippet `app.vue` lama (`:page-key="route => ..."`) salah. Tambah `pageKeyByTab` di `pageKey.ts` (§3.3). |
+| R2 | Wrapper modul kini **16**, bukan 17 (`salary` tidak lagi wrapper). 8 sudah `pageKeyByPath`, **8 masih `pageKeyByFullPath`**: `tenants/recruitment`, `performance`, `payroll`, `core-hr`, `settings`, `platform/access`, `billing`, `entitlements`. | Daftar file §11 diperbarui; perlu audit kecil halaman yang membaca `route.query` sekali di setup (§11). |
+| R3 | **Inner `keepalive` di wrapper dihapus dari rencana.** Dengan inner keepalive, alur list → create/edit → kembali ke list akan mengaktifkan ulang list lama tanpa refetch (data basi). State filter/search/sort/page sudah dipulihkan oleh `usePageState` + `list-query-memory` saat remount, jadi inner keepalive tidak memberi nilai tambah. | D2 direvisi: KeepAlive hanya di level top (isolasi antar tab). Di dalam satu tab, child page tetap remount seperti sekarang. |
+| R4 | KeepAlive bawaan `NuxtPage` membungkus halaman dalam `PageRouteProvider` yang **diberi nama sesuai komponen halaman**, sehingga `include`/`exclude` KeepAlive tidak bisa menarget satu tab. **Tidak ada cara mengeluarkan satu instance tab dari cache** saat tab ditutup. | Instance tab yang ditutup tinggal di cache sampai tergeser LRU `max`. Mitigasi: batas jumlah tab, `max` kecil, dan timer halaman di-pause saat deactivated (§3.6). Spike memvalidasi (Fase 0). |
+| R5 | Kembali ke modul yang pernah dibuka **dalam tab yang sama** dengan key `${tab}:${modul}` akan mengaktifkan instance lama (data basi, child page lama). | Key top-level memakai **generasi per tab** (`gen`) yang naik setiap tab berpindah modul (§3.3). |
+| R6 | `switchBranch` (sesi nyata) kini memanggil `POST /auth/switch-branch` lalu **`reloadNuxtApp`** ke path saat ini (query tanpa `branch_id`). `switchTenant` juga `reloadNuxtApp`. Watcher `currentBranchId` dari rencana lama tidak lagi tepat. | §9 ditulis ulang: reset tab dipanggil langsung di `switchBranch`/`switchTenant` sebelum reload, dan `_tab` dibuang dari path reload. Ganti tenant juga me-reset tab. |
+| R7 | Backoffice kini dua bahasa: label sidebar berasal dari `t('nav.*')`. | Label/ikon **tidak disimpan** ke `sessionStorage`; selalu di-resolve dari nav map reaktif saat render (§6, §8). |
+| R8 | Route di luar tiga portal: `/notifications` (index, settings), `/go/[...target]` (redirect client), `/core-hr/*` (legacy). Halaman `/notifications` tidak memakai `AppNavbar`. | `isDashboardRoute` mencakup `/notifications`; `/go/*` tidak pernah membuat/mengubah tab; `/notifications` perlu `AppNavbar` agar strip tab muncul (§3.2, §5). |
+| R9 | Ada timer di halaman: `tenants/core-hr/data-operations.vue` (polling 5 detik) dan `ess/attendance.vue` (jam). Halaman ter-cache tetap menjalankan timer dan watcher store global. | Pause/resume via `onDeactivated`/`onActivated` (§3.6). |
+| R10 | SSR aktif (tidak ada `ssr: false`); `sessionStorage` hanya ada di client. | `AppTabsBar` dibungkus `<ClientOnly>`; ID tab fallback harus deterministik di server dan client (§3.1). |
+| R11 | Inkonsistensi lama: D4 menyebut `_tab` hanya saat multi-tab, §3.2 menyuntik `_tab` di setiap navigasi. | Disatukan: **`_tab` selalu ada** setelah hidrasi (D4). |
+| R12 | `sessionStorage` dibagi oleh semua login di tab browser yang sama. | Key storage di-scope per user + tenant (§8). |
+
+## 0.1 Catatan implementasi (2026-12-07)
+
+| # | Hal | Keterangan |
+|---|---|---|
+| I1 | **Inner `NuxtPage` wrapper membaca route global** (temuan baru). `RouterView` di dalam wrapper yang ter-cache tetap ikut route aktif, karena efek render komponen yang di-deactivate KeepAlive tetap berjalan. Untuk dua tab dengan modul dan child path yang sama, child page di tab belakang akan menerima query tab aktif. | Komponen baru `AppModulePage.vue` menggantikan inner `<NuxtPage>` di 16 wrapper: `<NuxtPage :route="useRoute()" :page-key="pageKeyByPath" />`. `useRoute()` di dalam wrapper adalah snapshot `RouteProvider` yang diam saat tab di belakang. Aturan di `CLAUDE.md` diperbarui. |
+| I2 | "Modul" tab = path record top-level **dengan parameter terisi** (`/platform/tenants/<id>`). | Halaman top-level berparameter tetap remount saat id berganti, seperti perilaku default Nuxt sebelumnya. |
+| I3 | `/notifications/*` ternyata halaman redirect (middleware ke inbox portal), bukan halaman berisi. | Tidak dimasukkan ke `isTabPath` dan tidak perlu `AppNavbar` (R8 direvisi). Root tab: `/platform`, `/tenants`, `/ess`, `/core-hr`. |
+| I4 | Halaman di luar tab (`/auth/*`, `/`, `/go/*`) memakai key KeepAlive yang tidak pernah dipakai ulang (`page:<counter>`). | Halaman tersebut tidak pernah diaktifkan ulang dari cache (redirect `/go` tetap jalan setiap kali). |
+| I5 | `gen` diambil dari counter global, bukan per tab. | ID tab yang dipakai ulang (mis. `firstTabId` setelah reset) tidak bisa bertabrakan dengan instance lama di cache. |
+| I6 | Semua 8 wrapper `pageKeyByFullPath` kini by-path lewat `AppModulePage`; `pageKeyByFullPath` dihapus. | Halaman yang membaca `route.query` hanya saat setup dan bisa terdampak bila query berubah di path yang sama: `recruitment/pipeline.vue` (`job_id`), `performance/reviews/[id].vue` (`tab`), `performance/goals/new.vue` (`type`). Perlu dicek saat uji. |
+| I7 | Reset tab juga terjadi saat route masuk `/auth/*` (mencakup sesi habis). | Sesudah reload penuh di halaman login, daftar tab user yang sama dipulihkan setelah login (difilter `isAllowed`). |
+| I8 | Mock session (`switchBranch` dev portal) tidak reload. | Strip direset menjadi satu tab untuk halaman saat ini; halaman tetap bereaksi lewat watcher seperti sebelumnya. |
+| I9 | Uji lokal: `bun install` (tanpa mengubah lockfile) diperlukan karena `node_modules` lokal belum berisi `@nuxtjs/i18n`; lint memakai config sementara karena `.nuxt/eslint.config.mjs` berisi path pnpm dari container. | Baseline typecheck: 115 error yang sudah ada sebelumnya, sesudah perubahan 113; tidak ada error di file yang disentuh. |
+
 ## 1. Ringkasan
 
-### 1.1 Kondisi saat ini
+### 1.1 Kondisi saat ini (backoffice `ff7d4ff`, Nuxt 4.5.2)
 
 | Area | Kondisi | Lokasi |
 |---|---|---|
-| Layout | `default.vue` merender `UDashboardSidebar` (satu-satunya sumber navigasi) + kolom konten `flex`. Tidak ada top navbar global; `AppNavbar` dirender **per halaman**. `topLinks` (baris 39) dan `bottomLinks` (baris 399) adalah `computed<NavigationMenuItem[]>`; sudah ada helper `flattenNavItems` (baris 455) yang dipakai command palette. | `app/layouts/default.vue:477-570` |
-| Navbar | `AppNavbar` = `UDashboardNavbar` berisi breadcrumb (`useBreadcrumbs`) di kiri dan `#right` slot + `UserMenu` di kanan. Dipakai oleh semua wrapper modul dan banyak halaman leaf. | `app/components/AppNavbar.vue` |
-| Routing | Satu `NuxtPage` global (tanpa `keepalive`/`page-key`) di `app.vue`; wrapper modul (mis. `tenants/leave.vue`) merender `<UDashboardPanel>` dengan `#header` (`AppNavbar`) dan `#body` (inner `<NuxtPage>`). | `app/app.vue`, `app/pages/tenants/leave.vue:66` |
-| Page key | 17 wrapper. Hanya 4 yang sudah memakai `route.path` sesuai aturan `CLAUDE.md` (`tenants/employee`, `hr-setting`, `attendance`, `leave`); 13 lainnya masih `route.fullPath` (`tenants/account`, `recruitment`, `payroll`, `performance`, `settings`, `salary`, `core-hr`, `platform/settings`, `billing`, `entitlements`, `access`, `ess`, `ess-account`). | `app/pages/**/*.vue` |
-| Filter list | `useListFilters` menyimpan nilai filter ke query URL dan membaca ulang dari URL saat mount/back-forward. Query key yang tidak dikenal **dipertahankan** saat menulis filter (`toUrl`, baris 268). Sejak `f099ef4`, key filter juga didaftarkan ke `useRememberedQuery`. | `app/composables/useListFilters.ts` |
-| State halaman (baru, `f099ef4`) | `usePageState(key, default)` menyimpan state non-URL (search, sort, tab lokal, dropdown filter) di `useState('page-state')` global dengan key **`${route.path}::${key}`**. `usePagingState(persistKey)` dipakai list composable untuk `page`/`perPage`. `AppDataTable` memakai `usePageState` bila `persist-key` diisi; `AppListPage` mengisinya otomatis (`list:${tab ?? 'main'}`). `CLAUDE.md` mewajibkan pola ini di semua halaman. | `app/composables/usePageState.ts`, `app/components/AppDataTable.vue:90`, `app/components/AppListPage.vue:140` |
-| Memori query (baru, `f099ef4`) | Plugin `list-query-memory.client.ts`: `afterEach` menyimpan query terakhir per **`to.path`** di `Map` memori; `beforeEach` memulihkan query itu (hanya key yang terdaftar lewat `useRememberedQuery`) bila navigasi datang ke path lain dengan **query kosong**. Registry `useRememberedQuery` juga per path. | `app/plugins/list-query-memory.client.ts`, `app/composables/useRememberedQuery.ts` |
-| Auth | Satu session (cookie `access_token`/`refresh_token` + Pinia `useUserStore`). `auth.global.ts` menegakkan tier persona dan `meta.permissions` di setiap navigasi. | `app/middleware/auth.global.ts`, `app/stores/user.ts` |
-| Ganti cabang | `userStore.switchBranch(id)` hanya mengubah `currentBranchId` dan menampilkan toast; tidak ada reload. Dipanggil dari `TeamsMenu.vue`. | `app/stores/user.ts:669`, `app/components/TeamsMenu.vue` |
-| KeepAlive Nuxt 4 | `NuxtPage` mendukung prop `keepalive` dan `pageKey`; `RouteProvider` memberi snapshot route per instance sehingga `useRoute()` di halaman ter-cache tetap stabil saat tab lain aktif. | `node_modules/nuxt/dist/pages/runtime/page.js`, `route-provider.js` |
-| Data async | Sebagian besar key `useAsyncData` sudah ber-identitas (mis. `leave-requests-${JSON.stringify(query)}`), tetapi beberapa halaman detail memakai key statis. | lihat §10 |
+| Layout | `default.vue` merender `UDashboardSidebar` (satu-satunya sumber navigasi) + kolom konten. Tidak ada top navbar global; `AppNavbar` dirender **per halaman top-level** (25 halaman, tidak ada yang bersarang). `topLinks`/`bottomLinks` adalah `computed<NavigationMenuItem[]>` dengan label `t('nav.*')`; helper `flattenNavItems` dipakai command palette. `isEssView` mengganti isi sidebar untuk `/ess`. | `app/layouts/default.vue` |
+| Navbar | `AppNavbar` = `UDashboardNavbar`: breadcrumb di kiri (di ponsel hanya crumb terakhir), `#right` slot + `NotificationsBell` + `UserMenu` di kanan. | `app/components/AppNavbar.vue` |
+| Routing | Satu `NuxtPage` global tanpa `keepalive`/`page-key` di `app.vue` (di dalam `UApp` > `NuxtLayout`). `pageTransition: { name: 'page', mode: 'out-in' }` global. Wrapper modul merender `<UDashboardPanel>` dengan `#header` (`AppNavbar`) dan `#body` (inner `<NuxtPage>`). | `app/app.vue`, `nuxt.config.ts:20`, `app/pages/tenants/leave.vue` |
+| Page key | Util `pageKeyByPath`/`pageKeyByFullPath` (wajib fungsi stabil). 16 wrapper: 8 by-path (`tenants/leave`, `employee`, `attendance`, `account`, `hr-setting`, `platform/settings`, `ess`, `ess-account`), 8 by-fullPath (lihat R2). | `app/utils/pageKey.ts` |
+| Filter list | `useListFilters` menyimpan filter ke query URL; query key asing **dipertahankan** saat menulis filter. Key filter didaftarkan ke `useRememberedQuery`. | `app/composables/useListFilters.ts` |
+| State halaman | `usePageState(key, default)` → `useState('page-state')` global dengan key **`${route.path}::${key}`**. Dipakai `usePagingState`, `AppDataTable` (`persist-key`), `AppListPage` (`list:${tab ?? 'main'}`). | `app/composables/usePageState.ts:14` |
+| Memori query | Plugin `list-query-memory.client.ts`: `afterEach` menyimpan query terakhir per `to.path` (`Map` memori); `beforeEach` memulihkan key terdaftar bila navigasi datang ke path lain dengan query kosong. | `app/plugins/list-query-memory.client.ts` |
+| Auth | Satu session (cookie `access_token`/`refresh_token` + Pinia `useUserStore`). `auth.global.ts` menegakkan tier persona dan `meta.permissions` di setiap navigasi. `logout()` single-flight. | `app/middleware/auth.global.ts`, `app/stores/user.ts:800` |
+| Ganti cabang/tenant | Sesi nyata: `switchBranch` → `POST /auth/switch-branch` → `reloadNuxtApp({ path: route.path + query tanpa branch_id })`. `switchTenant(id, path)` → `reloadNuxtApp`. Sesi mock (dev portal): `switchBranch` hanya set `currentBranchId` + toast. | `app/stores/user.ts:710`, `:744` |
+| KeepAlive Nuxt | `NuxtPage` menerima `keepalive` dan `pageKey`. Anak KeepAlive = `Suspense` > `PageRouteProvider` (nama = nama komponen halaman, key = page key). `RouteProvider` memberi snapshot route per instance, jadi `useRoute()` di halaman ter-cache stabil. | `node_modules/nuxt/dist/pages/runtime/page.js:92-171`, `app/components/route-provider.js` |
+| Timer | `core-hr/data-operations.vue` polling 5 dtk (dibersihkan `onBeforeUnmount`), `ess/attendance.vue` jam (`onUnmounted`). Plugin `notifications.client.ts` global (tidak terdampak). | lihat R9 |
 
 ### 1.2 Target
 
-- Strip tab setinggi satu baris, muncul **tepat di bawah AppNavbar** dan di atas body halaman, di semua halaman dashboard (`/platform`, `/tenants`, `/ess`), tidak muncul di `/auth` dan `/landing`.
-- Beberapa tab dapat terbuka bersamaan. Tab aktif dirender; tab lain tetap hidup di belakang (KeepAlive) dengan state, filter, scroll, dan fetch-nya masing-masing.
-- Dua tab dari menu yang sama boleh memiliki filter berbeda dan **data yang benar-benar terpisah** (termasuk saat salah satu masih melakukan fetch).
-- Auth/authz tetap satu pintu: setiap perpindahan tab menjalankan middleware yang sama; tidak ada token/session tambahan per tab.
-- Daftar tab bertahan saat reload (sessionStorage); ganti cabang me-reset seluruh tab.
+- Strip tab satu baris tepat di bawah AppNavbar di semua halaman dashboard (`/platform`, `/tenants`, `/ess`, `/notifications`); tidak muncul di `/auth`, `/landing`, `/go`.
+- Beberapa tab terbuka bersamaan. Tab aktif dirender; tab lain tetap hidup (KeepAlive) dengan state, filter, scroll, dan fetch masing-masing.
+- Dua tab dari menu yang sama boleh berbeda filter dengan **data yang benar-benar terpisah** (termasuk saat salah satu masih fetch).
+- Auth/authz satu pintu: setiap perpindahan tab menjalankan middleware yang sama; tidak ada token/session per tab.
+- Daftar tab bertahan saat reload (sessionStorage); ganti cabang/tenant me-reset seluruh tab.
 
 ## 2. Keputusan desain
 
 | # | Keputusan | Alasan |
 |---|---|---|
-| D1 | Identitas tab = **`_tab` (ID internal) di query URL**, bukan `fullPath`/`path`. | Dua tab menu sama dengan filter berbeda harus punya instance terpisah. `fullPath` akan berubah saat filter berubah sehingga sulit dipakai sebagai kunci cache yang stabil. |
-| D2 | KeepAlive di **level top (`app.vue`)** dengan `page-key` berbasis `_tab`, ditambah `keepalive` di **inner `NuxtPage` wrapper** (key = `route.path`). | Level top mengisolasi satu tab penuh (wrapper + isinya); level inner menjaga state antar-child di dalam satu tab tanpa remount saat query filter berubah. |
-| D3 | Navigasi biasa **memperbarui tab aktif**; tab baru hanya dari aksi eksplisit (middle/ctrl-click, tombol `+`, context menu). | Sesuai jawaban user "saat open new tab"; mencegah tab meledak setiap klik menu/filter. |
-| D4 | URL tab membawa `?_tab=<id>` hanya ketika multi-tab; tab pertama memakai ID turunan `hash(path)` agar injeksi `_tab` pertama tidak memicu remount. | Menjaga URL tetap bersih saat satu tab, tanpa mengorbankan isolasi saat multi-tab. |
-| D5 | Label & ikon tab di-resolve dari definisi link sidebar (`topLinks`/`bottomLinks`) via **longest-prefix match**. | Jawaban user: ikon dari sidebar; menghindari duplikasi daftar menu. |
-| D6 | `sessionStorage` (bukan `localStorage`). | Semantik tab browser: bertahan saat reload, hilang saat browser ditutup; tidak bocor antar-tab browser. |
-| D7 | Reset semua tab saat `currentBranchId` berubah, diikuti reload halaman. | Menjamin data per cabang segar; reload juga membersihkan cache KeepAlive yang tidak bisa dibersihkan manual. |
-| D8 | `usePageState` (dan turunannya `usePagingState`, `AppDataTable` `persist-key`) di-scope **per tab**: key menjadi `${tabId}::${route.path}::${key}`. | Saat ini key hanya `route.path`, sehingga dua tab menu sama akan berbagi search/sort/page/page size — melanggar target isolasi. Mengubah di satu composable menutup semua pemakai sekaligus tanpa menyentuh halaman. |
-| D9 | Plugin `list-query-memory` disesuaikan: memori di-key `${tabId}::${path}` (fallback ke memori per path untuk tab yang belum pernah membuka path tsb.), dan `_tab` diabaikan saat mengecek "query kosong". | Tanpa ini, (a) kembali ke menu lewat sidebar di tab A bisa memulihkan filter terakhir dari tab B, dan (b) `_tab` yang sudah disuntik membuat query tidak pernah kosong sehingga pemulihan tidak pernah jalan. |
+| D1 | Identitas tab = **`_tab` (ID internal) di query URL**, bukan `fullPath`/`path`. | Dua tab menu sama dengan filter berbeda harus punya instance terpisah; `fullPath` berubah tiap filter berubah. |
+| D2 | KeepAlive **hanya di level top (`app.vue`)**, key `pageKeyByTab` = `${tabId}:${gen}`. Inner `NuxtPage` wrapper tetap tanpa keepalive, key `pageKeyByPath`. | Level top mengisolasi tab. Di dalam satu tab, child remount seperti sekarang supaya list selalu segar setelah create/edit; state dipulihkan oleh `usePageState` + `list-query-memory` (R3). |
+| D3 | Navigasi biasa **memperbarui tab aktif**; tab baru hanya dari aksi eksplisit (Ctrl/Cmd-click, middle-click — lihat §15 Q2, tombol `+`, context menu). | Keputusan user (4). |
+| D4 | **`_tab` selalu ada di URL dashboard** setelah hidrasi. Tab pertama ber-ID deterministik `t${hash(path)}` sehingga render SSR (tanpa `_tab`) dan render client (dengan `_tab`) menghasilkan key yang sama. | Satu aturan sederhana; tidak ada remount saat `_tab` disuntik (R10, R11). |
+| D5 | Label & ikon di-resolve dari `topLinks`/`bottomLinks` via **longest-prefix match**, saat render (bukan disimpan). | Keputusan user (6); label ikut bahasa aktif (R7). |
+| D6 | `sessionStorage`, key `app-tabs:v1:${userId}:${tenantId ?? 'platform'}`. | Semantik tab browser; tidak bocor antar login/tenant (R12). |
+| D7 | Reset tab dipanggil eksplisit di `switchBranch`/`switchTenant` sebelum `reloadNuxtApp`, dan `_tab` dibuang dari path reload. | Mengikuti alur reload yang sudah ada (R6); reload juga membersihkan cache KeepAlive. |
+| D8 | `usePageState` di-scope per tab: key `${tabId}::${route.path}::${key}`. | Tanpa ini dua tab menu sama berbagi search/sort/page/page size. Satu perubahan menutup semua pemakai. |
+| D9 | `list-query-memory` di-key `${tabId}::${path}` (fallback per path), mengabaikan `_tab` saat cek query kosong, dan membawa `_tab` saat restore. | Tanpa ini sidebar di tab A memulihkan filter tab B, atau restore tidak pernah jalan karena query selalu berisi `_tab`. |
+| D10 | Batas **10 tab** (`MAX_TABS`); KeepAlive `max: 12`. | Instance tab tertutup tidak bisa dikeluarkan dari cache (R4); batas menjaga memori dan jumlah watcher aktif. Saat batas tercapai, open-new-tab menampilkan toast dan tidak membuat tab. |
 
 ## 3. Arsitektur
 
 ### 3.1 Identitas tab dan `_tab`
 
-Tipe data:
-
 ```ts
 // app/stores/tabs.ts
 export interface AppTab {
-  id: string          // ID internal, unik per tab
-  fullPath: string    // URL terakhir tab, termasuk query (dan `_tab`)
-  path: string        // path tanpa query
-  label: string       // dari sidebar
-  icon?: string       // dari sidebar
-  closable: boolean
+  id: string        // unik per tab; tab pertama: `t${hash(path)}`, lainnya: id acak pendek
+  gen: number       // naik setiap tab berpindah modul (matched[0].path berubah)
+  module: string    // matched[0].path terakhir, untuk mendeteksi perpindahan modul
+  fullPath: string  // URL terakhir tab, termasuk query dan `_tab`
+  path: string      // path tanpa query
 }
+// label & icon TIDAK disimpan: diturunkan dari nav map (computed) saat render
 ```
 
-- `id` dibuat saat tab baru dibuka (`crypto.randomUUID()` atau counter pendek).
-- Setiap URL milik tab membawa `?_tab=<id>`.
-- Contoh dua tab menu sama:
+Contoh dua tab menu sama:
 
 ```
-/tenants/leave/requests?status=pending&_tab=a1b2
-/tenants/leave/requests?status=approved&_tab=c3d4
+/tenants/leave/requests?status=pending&_tab=k3f9a
+/tenants/leave/requests?status=approved&_tab=p81zc
 ```
 
-- `useListFilters` sudah mempertahankan query key asing, jadi `_tab` tidak hilang saat Apply/Preset/Reset filter (`useListFilters.ts` fungsi `toUrl`).
+`useListFilters` sudah mempertahankan query key asing, jadi `_tab` tidak hilang saat Apply/Preset/Reset filter.
 
-### 3.2 Sinkronisasi router
+`hash` = hash string pendek non-kriptografis (mis. FNV-1a base36), dipakai di server dan client.
 
-**`app/plugins/app-tabs.client.ts`**
+### 3.2 Sinkronisasi router — `app/plugins/app-tabs.client.ts`
 
 ```ts
 router.beforeEach((to) => {
-  if (!isDashboardRoute(to)) return
-  if (to.query._tab) return                 // sudah punya ID tab
-  const id = tabs.activeId
-  if (!id) return                           // tab pertama diurus setelah sync
-  return { ...to, query: { ...to.query, _tab: id } }
+  if (!isTabRoute(to) || to.query._tab) return
+  const id = tabs.activeId ?? firstTabId(to.path)   // `t${hash(path)}`
+  return { path: to.path, query: { ...to.query, _tab: id }, hash: to.hash, replace: true }
 })
 
-router.afterEach((to, from) => {
-  if (!isDashboardRoute(to)) return
-  tabs.syncFromRoute(to, from)
+router.afterEach((to, _from, failure) => {
+  if (failure || !isTabRoute(to)) return
+  tabs.syncFromRoute(to)
 })
 ```
 
-Aturan `syncFromRoute`:
+`isTabRoute(to)`: path diawali `/platform`, `/tenants`, `/ess`, `/notifications`, `/core-hr`, dan **bukan** `/go/*`, dan `meta.tabs !== false`.
 
-1. Jika `to.query._tab` ada dan cocok dengan tab yang dikenal → jadikan tab itu aktif, update `fullPath`/`path`.
-2. Jika tidak ada tab (initial load) → buat tab pertama dengan `id = hash(to.path)` lalu `router.replace` menambahkan `_tab` (key KeepAlive tidak berubah karena sama-sama `hash(path)`).
-3. Jika tidak ada `_tab` tetapi ada tab aktif → perbarui `fullPath`/`path` tab aktif (navigasi biasa dalam tab).
-4. Jika `_tab` tidak dikenal (mis. URL lama dari storage) → buat tab baru dengan ID tersebut atau ganti ke ID baru; buang bila route tidak valid/unauthorized.
+Hidrasi SSR: halaman pertama dirender server tanpa `_tab`. Plugin client saat init memanggil `router.replace` dengan `_tab = firstTabId(path)` (atau ID tab aktif hasil restore bila path-nya cocok). Key top-level sama di kedua render (D4), jadi tidak ada remount.
+
+Aturan `syncFromRoute(to)`:
+
+1. `_tab` cocok dengan tab yang dikenal → aktifkan, perbarui `fullPath`/`path`. Bila `matched[0].path` ≠ `tab.module` → `gen++`, perbarui `module`.
+2. Belum ada tab sama sekali → buat tab dengan ID dari `_tab`.
+3. `_tab` tidak dikenal (back/forward ke URL tab yang sudah ditutup, URL dibagikan orang lain): **tulis ulang ke tab aktif** (`router.replace` dengan `_tab = activeId`, `gen++`). Tidak membuat tab baru diam-diam. Bila tidak ada tab aktif → kasus 2.
 
 Aksi tab:
 
-- `openInNewTab(fullPath)`: buat tab baru (background) dengan `id` baru; tidak mengubah route aktif sampai user mengkliknya.
-- `activate(id)`: `router.push(tabFullPath(tab))`.
-- `close(id)`: hapus tab; jika tab aktif ditutup, aktifkan tetangga terdekat lalu `router.push`.
-- `closeOthers`, `closeAll` (lalu buat satu tab baru untuk halaman home aktif).
-- Bila tab yang tersisa hanya satu, `_tab` boleh tetap ada di URL; tidak perlu distrip.
+- `openInNewTab(fullPath)`: bila `tabs.length >= MAX_TABS` → toast, selesai. Selain itu buat tab background (`id` acak, `gen` 0), `fullPath` = target + `_tab=id`. Route aktif tidak berubah.
+- `activate(id)`: `router.push(tab.fullPath)`.
+- `close(id)`: hapus tab, hapus `page-state` dan `list-query-memory` berprefix `id::`. Bila yang ditutup tab aktif → aktifkan tetangga (kanan, lalu kiri).
+- `closeOthers(id)`, `closeAll()` (lalu satu tab baru untuk home persona).
+- `reloadTab(id)`: `gen++` lalu `router.replace` — memaksa remount bersih tanpa reload aplikasi.
 
-### 3.3 KeepAlive dua lapis
+### 3.3 KeepAlive di level top
 
-**Level top — `app/app.vue`**
-
-```vue
-<NuxtPage
-  :keepalive="{ max: 50 }"
-  :page-key="route => `${route.query._tab || hash(route.path)}:${route.matched[0]?.path || ''}`"
-/>
+```ts
+// app/utils/pageKey.ts — fungsi stabil, sesuai aturan R1
+export function pageKeyByTab(route: RouteLocationNormalizedLoaded): string {
+  const id = (route.query._tab as string | undefined) ?? firstTabId(route.path)
+  const tab = useTabsStore().byId(id)
+  return `${id}:${tab?.gen ?? 0}`
+}
 ```
 
-- Satu instance penuh per (tab, modul top-level). Pindah tab = deactivate instance lama, activate instance target.
-- Navigasi di dalam tab yang sama mempertahankan `_tab` (lihat §3.2), jadi key tidak berubah dan state tidak hilang.
-- Ganti modul di dalam tab yang sama mengganti segmen modul pada key sehingga konten tab berganti (perilaku tab browser). Instance lama bisa tersisa di cache sampai terviksi `max`.
-
-**Level wrapper — inner `NuxtPage`**
-
 ```vue
-<NuxtPage keepalive :page-key="route => route.path" />
+<!-- app/app.vue -->
+<NuxtPage :keepalive="{ max: 12 }" :page-key="pageKeyByTab" />
 ```
 
-- Anak-anak modul (mis. `leave/requests` ↔ `leave/balances`) di-cache per path.
-- Query filter tidak mengubah `route.path`, sehingga Apply filter **tidak** remount halaman — `useListFilters` menangani perubahan lewat `watch(route.query)`.
+- Satu instance penuh (wrapper + child aktif) per tab. Pindah tab = deactivate instance lama, activate instance target.
+- Navigasi dalam modul yang sama di tab yang sama mempertahankan key → wrapper tetap, inner `NuxtPage` (by-path) me-remount child seperti sekarang.
+- Pindah modul dalam tab yang sama menaikkan `gen` → key baru → instance baru. Instance lama tergeser LRU. Kembali ke modul lama juga menaikkan `gen`, sehingga tidak pernah mengaktifkan instance basi (R5) dan tidak pernah ada satu key untuk dua tipe komponen.
+- `gen` dibaca dari store di dalam fungsi key; karena `syncFromRoute` jalan di `afterEach`, spike Fase 0 wajib memastikan key sudah memakai `gen` baru pada render pertama route baru. Bila tidak, naikkan `gen` di `beforeEach` (perbandingan `to.matched[0].path` vs `tab.module`).
 
-**Mengapa dua lapis?**
-
-- Level top yang di-key `_tab` mengisolasi dua tab menu sama; level inner mengisolasi child page di dalam satu tab. Keduanya diperlukan agar "dua menu sama, filter beda" dan "pindah child lalu balik" sama-sama mempertahankan state.
+Inner wrapper: **tidak berubah** selain 8 wrapper `pageKeyByFullPath` → `pageKeyByPath` (§11).
 
 ### 3.4 Isolasi data per tab
 
-- Halaman yang ter-cache tidak di-unmount, jadi fetch yang sedang berjalan tetap berlanjut dan hasilnya masuk ke instance tab tersebut.
-- `RouteProvider` Nuxt memberi snapshot route per instance, sehingga `useRoute()` di tab non-aktif tidak berubah saat tab lain aktif.
-- **Syarat keras:** key `useAsyncData` tidak boleh statis untuk data yang bergantung pada record/query. Bila dua tab memakai key statis yang sama, data akan saling menimpa. Audit ada di §10.
-- **Syarat keras (D8):** `usePageState` membaca `tabId` dari `useRoute().query._tab` (snapshot `RouteProvider`, jadi stabil di instance ter-cache), dengan fallback `hash(route.path)` yang sama seperti page-key top-level. State tab baru dimulai dari default; tidak disalin dari tab asal.
-- Saat tab ditutup, entri `page-state` dengan prefix `${tabId}::` dihapus agar memori tidak menumpuk; begitu juga entri memori `list-query-memory` milik tab itu.
+- Halaman ter-cache tidak di-unmount; fetch yang berjalan selesai ke instance tab itu.
+- `RouteProvider` memberi snapshot route per instance, jadi `useRoute()` di tab non-aktif tidak ikut berubah.
+- **Syarat keras:** key `useAsyncData` untuk data yang bergantung pada record/query tidak boleh statis. Dua instance dengan key yang sama berbagi satu ref data (Nuxt 4). Audit di §11.
+- **Syarat keras (D8):** `usePageState` membaca `tabId` dari `useRoute().query._tab` dengan fallback `firstTabId(route.path)`. State tab baru mulai dari default (tidak menyalin tab asal).
 
 ### 3.5 Interaksi dengan `list-query-memory`
 
-- Plugin Nuxt dimuat berurutan alfabet, jadi guard `app-tabs.client.ts` terdaftar lebih dulu daripada `list-query-memory.client.ts`. Redirect injeksi `_tab` memulai ulang navigasi, dan pada putaran kedua `list-query-memory` melihat query `{ _tab }` yang tidak kosong, sehingga restore tidak pernah jalan. Jangan bergantung pada urutan: ubah pengecekan di `list-query-memory` agar **mengabaikan `_tab`** saat menilai "query kosong", lalu hasil restore ikut membawa `_tab` dari `to.query`.
-- Open-in-new-tab dari sidebar (URL tanpa query) untuk path yang pernah dibuka: tab baru akan mendapat query hasil fallback per path — konsisten dengan perilaku sekarang ("list terbuka dengan filter terakhir"). Bila ingin tab baru selalu bersih, cukup lewati fallback untuk tab yang baru dibuat; **default: pakai fallback**.
+- `app-tabs.client.ts` terdaftar sebelum `list-query-memory.client.ts` (urutan alfabet). Redirect injeksi `_tab` memulai ulang navigasi; pada putaran kedua query berisi `_tab` sehingga tidak "kosong". Jangan bergantung pada urutan: cek "kosong" mengabaikan `_tab`, dan hasil restore menyertakan `_tab` dari `to.query`.
+- Open-in-new-tab dari sidebar (URL tanpa query) untuk path yang pernah dibuka: tab baru memakai fallback memori per path (filter terakhir), konsisten dengan perilaku sekarang.
+
+### 3.6 Perilaku halaman ter-cache
+
+Halaman yang sedang tidak aktif tetap hidup: watcher, timer, dan listener tetap berjalan.
+
+- **Timer:** pindahkan start/stop ke `onActivated`/`onDeactivated` (tetap bersihkan di unmount): `core-hr/data-operations.vue`, `ess/attendance.vue`. Aturan ini ditambahkan ke `CLAUDE.md`.
+- **Listener `window`/`document`** (keydown, resize, scroll) di halaman: harus dilepas saat deactivated, kalau tidak shortcut halaman tab lain ikut terpicu. Audit lewat grep `addEventListener`/`useEventListener` di `app/pages` (Fase 3).
+- **Overlay** (`UModal`, `USlideover`) yang terbuka saat pindah tab: teleport ke body tetap tampil. Tutup overlay saat `onDeactivated`, atau tolak pindah tab saat ada overlay terbuka. Validasi di spike.
+- **Scroll:** posisi scroll body panel tersimpan karena DOM tidak dihapus; pastikan `scrollBehavior` router tidak me-reset ke atas saat aktivasi tab.
 
 ## 4. Siklus hidup tab
 
 | Aksi | Perilaku |
 |---|---|
-| Load pertama | Buat satu tab untuk route awal (`id = hash(path)`), tambahkan `_tab`. |
-| Klik menu sidebar / link biasa | Perbarui tab aktif (path, label, ikon); tidak membuat tab baru. |
-| Middle-click / Ctrl/Cmd-click link sidebar | Buat tab baru (background) dengan `id` baru; klik tab untuk aktivasi. |
-| Tombol `+` di tab bar | Buat tab baru untuk portal home (`/platform`, `/tenants`, atau `/ess`). |
-| Klik tab | Aktifkan tab; `router.push` ke `fullPath` tab. Middleware auth tetap berjalan. |
-| Ubah filter di tab aktif | Query berubah, `_tab` tetap; halaman **tidak** remount; data difetch ulang oleh composable filter. |
-| Tutup tab | Hapus dari store; jika aktif, pindah ke tab kiri/kanan. |
-| Tutup tab terakhir | Buat ulang satu tab untuk halaman home portal saat ini. |
-| Reload | Daftar tab dipulihkan dari `sessionStorage`; tab aktif dimuat ulang dari URL. |
-| Ganti cabang | Semua tab dihapus lalu halaman di-reload. |
-| Logout / session mati | Semua tab dihapus. |
+| Load pertama | Satu tab `t${hash(path)}`; `_tab` disuntik dengan `replace`. |
+| Klik menu sidebar / link biasa | Perbarui tab aktif; `gen++` bila pindah modul. |
+| Ctrl/Cmd-click (dan middle-click, §15 Q2) link sidebar | Tab baru di background. |
+| Tombol `+` | Tab baru untuk home persona (`/platform`, `/tenants`, atau `/ess`), langsung aktif. |
+| Klik tab | `router.push(tab.fullPath)`; middleware auth berjalan. |
+| Ubah filter | Query berubah, `_tab` tetap; tidak remount; composable filter refetch. |
+| Tutup tab | Hapus tab + state berprefix ID; tetangga diaktifkan bila perlu. |
+| Tutup tab terakhir | Satu tab baru untuk home persona. |
+| Reload aplikasi | Daftar tab dipulihkan dari `sessionStorage`; tab aktif dari URL. Tab background baru di-mount saat diklik (state `usePageState` hilang; filter di URL tetap). |
+| Back/Forward browser | Riwayat global. URL milik tab lain yang masih ada → tab itu aktif. URL milik tab yang sudah ditutup → ditulis ulang ke tab aktif (§3.2 aturan 3). |
+| Ganti cabang / ganti tenant | Tab dihapus, storage dihapus, reload tanpa `_tab` (§9). |
+| Logout / session habis | Tab dihapus, storage dihapus. |
+| Batas 10 tab | Open-new-tab ditolak dengan toast. |
 
 ## 5. UI `AppTabsBar.vue`
 
-- Diletakkan di `AppNavbar.vue`, tepat setelah `</UDashboardNavbar>` (di dalam `#header` panel).
-- Struktur: `role="tablist"`, tiap tab `role="tab"` + `aria-selected`.
-- Elemen tab: ikon, label, tombol close (`aria-label="Close tab"`), indikator aktif.
-- Interaksi: klik = switch; middle-click = close; context menu = Close / Close Others / Close All / Reload; tombol `+`.
-- Overflow: scroll horizontal (wheel + tombol kiri/kanan) dan keyboard `←`/`→`.
-- Mobile: label bisa dipotong; strip tetap satu baris.
-- Escape hatch: `definePageMeta({ tabs: false })` untuk halaman yang tidak ingin menampilkan strip (print/embed).
+- Dirender di `AppNavbar.vue`, tepat setelah `</UDashboardNavbar>`, dibungkus `<ClientOnly>` (R10).
+- Karena `AppNavbar` ada per halaman, tiap instance tab punya salinan strip sendiri. Posisi scroll horizontal strip disimpan di store dan diterapkan saat `onActivated`/mount; tab aktif selalu di-scroll ke tampilan.
+- `/notifications/index` dan `/notifications/settings` perlu memakai `AppNavbar` (R8).
+- Struktur: `role="tablist"`, tiap tab `role="tab"` + `aria-selected`, tombol close `aria-label` dari i18n.
+- Elemen tab: ikon, label, tombol close, indikator aktif. Tooltip berisi ringkasan filter aktif agar dua tab menu sama bisa dibedakan.
+- Interaksi: klik = switch; middle-click pada tab = close; context menu = Close / Close Others / Close All / Reload Tab; tombol `+`.
+- Overflow: scroll horizontal (wheel + tombol kiri/kanan); keyboard `←`/`→`/`Home`/`End` di tablist.
+- Tidak ada shortcut global Ctrl+T/Ctrl+W (dipakai browser).
+- Semua teks UI lewat i18n en + id.
+- Escape hatch `definePageMeta({ tabs: false })`.
 - Tanpa pinned home tab.
+- Tampilan di layar kecil / ESS: lihat §15 Q1.
 
 ## 6. Label & ikon dari sidebar
 
-- `default.vue` sudah menghitung `topLinks` dan `bottomLinks` (berisi `label`, `icon`, dan `to`; children bersarang).
-- Gunakan ulang `flattenNavItems` yang sudah ada di `default.vue` (dipakai `searchItems` command palette); tambahkan watcher yang mem-flatten kedua daftar menjadi peta `path → { label, icon }` lalu `tabs.setNavMap(map)`.
-- Saat membuat/memperbarui tab, resolve via **longest-prefix match** supaya detail seperti `/tenants/employee/123` memakai item `/tenants/employee`.
-- Fallback berurutan: `route.meta.title` → `useBreadcrumbLabel` override (bila ada) → `titleCase(segment terakhir)`.
-- Ikon detail (mis. nama karyawan) tidak wajib; label menu utama sudah cukup. Opsional: tooltip berisi ringkasan filter agar dua tab menu sama mudah dibedakan.
+- `default.vue` mem-flatten `topLinks` + `bottomLinks` dengan `flattenNavItems` menjadi peta `path → { label, icon }` dan menyimpannya di store (`setNavMap`) lewat watcher `immediate`. Karena `topLinks` bergantung pada `t()`, peta ikut berganti saat bahasa berganti.
+- Resolve via **longest-prefix match**: `/tenants/employee/123` memakai item `/tenants/employee`.
+- Fallback: `route.meta.title` → label breadcrumb → `titleCase(segmen terakhir)`.
+- Tab yang path-nya tidak ada di sidebar persona saat ini (mis. `/notifications`) memakai fallback.
 
 ## 7. Auth & authz
 
-- Tidak ada perubahan backend. Semua tab memakai satu cookie session dan satu Pinia `useUserStore`.
-- Setiap switch tab memakai `router.push`, sehingga `auth.global.ts` menegakkan tier persona (`/platform`, `/tenants`, `/ess`) dan `meta.permissions` di setiap aktivasi.
-- Saat restore dari `sessionStorage`, `pruneUnauthorized()` membuang tab yang:
-  - tier-nya tidak cocok dengan `personaTier`, atau
-  - `router.resolve(fullPath).meta.permissions` gagal `usePermissions().can()`.
-- Tab baru hanya bisa dibuka dari link yang memang terlihat di sidebar (sudah difilter permission/entitlement), lalu tetap divalidasi middleware saat diaktifkan.
+- Tidak ada perubahan backend. Semua tab memakai satu cookie session dan satu `useUserStore`.
+- Switch tab memakai `router.push`, sehingga `auth.global.ts` menegakkan tier persona dan `meta.permissions` di setiap aktivasi.
+- Saat restore, `pruneUnauthorized()` membuang tab yang tier-nya tidak cocok dengan `personaTier` atau `router.resolve(fullPath).meta.permissions` gagal `usePermissions().can()`. Prune dijalankan setelah `useUserStore` selesai hidrasi (tunggu `isAuthenticated` + permission termuat).
+- Tab baru hanya bisa dibuka dari link yang terlihat di sidebar (sudah difilter permission/entitlement), lalu tetap divalidasi middleware saat diaktifkan.
 
 ## 8. Persistensi
 
-- Simpan `{ tabs, activeId }` ke `sessionStorage` (key mis. `app-tabs:v1`).
-- Simpan `id`, `fullPath`, `path`, `label`, `icon`; label/ikon boleh di-resolve ulang dari nav map saat load.
-- Saat load: validasi `fullPath` dengan `router.resolve`, buang yang tidak valid/unauthorized, lalu sinkronkan tab aktif dengan `_tab` di URL.
-- Tab background tidak difetch sampai diaktifkan; tab aktif refetch seperti reload biasa.
+- Key `app-tabs:v1:${userId}:${tenantId ?? 'platform'}`; nilai `{ tabs: [{ id, fullPath, path }], activeId }`. `gen`/`module` tidak disimpan (mulai 0 setelah reload).
+- Ditulis lewat watcher store (debounce ringan).
+- Saat init: baca storage → validasi `router.resolve` → `pruneUnauthorized` → sinkronkan dengan `_tab` di URL. Bila URL tidak punya `_tab` atau `_tab`-nya tidak ada di storage, URL saat ini menjadi tab aktif (ditambahkan bila belum ada).
+- Tab background tidak di-mount/fetch sampai diaktifkan.
 
-## 9. Reset saat ganti cabang
+## 9. Reset saat ganti cabang / tenant
 
-- Saat ini `switchBranch` tidak me-reload apa pun (hanya set ref + toast), dan halaman bereaksi lewat watcher masing-masing. Reset tab ditambahkan sebagai perilaku baru.
-- Watcher `userStore.currentBranchId` (di plugin tab; abaikan nilai awal saat login/hidrasi):
-  1. `tabs.clear()`
-  2. hapus `sessionStorage` key tab
-  3. `window.location.reload()` (atau `router.replace` tanpa `_tab` lalu reload) untuk memastikan cache KeepAlive dan data benar-benar segar.
-- Reload dipilih karena KeepAlive tidak menyediakan API publik untuk membersihkan cache; ini juga menjamin `useAsyncData` ter-rekey dari nol.
+Tambahkan `resetTabs()` (hapus store + key storage) dan pemanggilnya di `app/stores/user.ts`:
 
-## 10. File yang dibuat / diubah
+- `switchBranch`, cabang sesi nyata: panggil `resetTabs()` setelah token baru diterima dan sebelum `reloadNuxtApp`; buang `_tab` (selain `branch_id`) dari query path reload.
+- `switchBranch`, cabang sesi mock: `resetTabs()` lalu `router.replace` ke path saat ini tanpa `_tab` (tanpa reload; cache KeepAlive lama tergeser LRU).
+- `switchTenant`: `resetTabs()` sebelum `reloadNuxtApp` (key storage tenant baru memang berbeda, reset ini membersihkan key tenant lama).
+- `logout`: `resetTabs()` di jalur sign-out lokal.
+
+Hindari import siklik store user ↔ store tab: `resetTabs` berupa fungsi utilitas yang hanya menyentuh `sessionStorage` + `useTabsStore` dan dipanggil secara lazy di dalam aksi.
+
+## 10. Daftar file
 
 **Baru**
 
 | File | Isi |
 |---|---|
-| `app/stores/tabs.ts` | State tab, `AppTab`, CRUD, `syncFromRoute`, `openInNewTab`, `activate`, `close*`, `setNavMap`, persistensi, `clear`. |
-| `app/composables/useAppTabs.ts` | Jembatan router↔store, resolve label/ikon, `pruneUnauthorized`, `isDashboardRoute`, `hash`. |
-| `app/components/AppTabsBar.vue` | UI strip tab, context menu, keyboard, overflow. |
-| `app/plugins/app-tabs.client.ts` | `beforeEach` injeksi `_tab`, `afterEach` sinkronisasi, restore `sessionStorage` saat init. |
+| `app/stores/tabs.ts` | State tab, `AppTab`, `MAX_TABS`, `syncFromRoute`, `openInNewTab`, `activate`, `close*`, `reloadTab`, `setNavMap`, `resolveMeta(path)`, persistensi, `pruneUnauthorized`. |
+| `app/utils/tabs.ts` | `firstTabId(path)`, `hash`, `isTabRoute(route)`, `resetTabs()`, `stripTabQuery(query)`. |
+| `app/components/AppTabsBar.vue` | UI strip, context menu, keyboard, overflow, scroll tersimpan. |
+| `app/plugins/app-tabs.client.ts` | `beforeEach` injeksi `_tab`, `afterEach` sinkronisasi, restore storage + replace saat init. |
+| `i18n/locales/{en,id}` (key `tabs.*`) | Teks UI strip tab (close, close others, close all, reload, batas tab). |
 
 **Diubah**
 
 | File | Perubahan |
 |---|---|
-| `app/app.vue` | `<NuxtPage :keepalive="{ max: 50 }" :page-key="...">`. |
-| `app/components/AppNavbar.vue` | Render `<AppTabsBar v-if="showTabs" />` di bawah baris navbar. |
-| `app/layouts/default.vue` | Bangun nav map untuk label/ikon; intercept `auxclick` (middle) dan click+ctrl/meta untuk open-in-new-tab; watcher `currentBranchId`. |
-| 17 wrapper modul (`app/pages/tenants/*.vue`, `app/pages/platform/*.vue`, `app/pages/ess.vue`, `ess-account.vue`) | Inner `<NuxtPage keepalive :page-key="route => route.path" />`. 13 wrapper masih `fullPath` (lihat §1.1) dan perlu diganti ke `path` — ini juga memenuhi aturan `CLAUDE.md` yang sudah ada. |
-| `app/composables/usePageState.ts` | Scope key per tab (D8); helper `clearPageState(tabId)` untuk dipanggil saat tab ditutup. Signature publik tidak berubah. |
-| `app/plugins/list-query-memory.client.ts` | Memori per `${tabId}::${path}` + fallback per path; abaikan `_tab` saat cek query kosong dan bawa `_tab` saat restore (D9); hapus entri saat tab ditutup. |
-| `app/pages/tenants/employee/[id].vue` | Key async ber-identitas untuk 4 fetch: detail, reporting line, akun user, permission akun. |
-| `CLAUDE.md` (backoffice) | Tambah catatan: state halaman di-scope per tab; tetap pakai `usePageState`, bukan `useState` langsung dengan key path. |
+| `app/app.vue` | `<NuxtPage :keepalive="{ max: 12 }" :page-key="pageKeyByTab" />`. |
+| `app/utils/pageKey.ts` | Tambah `pageKeyByTab`. |
+| `app/components/AppNavbar.vue` | `<ClientOnly><AppTabsBar v-if="showTabs" /></ClientOnly>` di bawah navbar. |
+| `app/layouts/default.vue` | Bangun nav map; intercept Ctrl/Cmd-click (+ middle-click bila Q2 = ya) pada link sidebar untuk open-in-new-tab. |
+| 8 wrapper `pageKeyByFullPath` → `pageKeyByPath` | `tenants/recruitment`, `performance`, `payroll`, `core-hr`, `settings`, `platform/access`, `billing`, `entitlements`. Sebelum mengganti, cek child page yang membaca `route.query` hanya sekali di setup (recruitment 1 file, performance 2, payroll 3, platform/access 1) — harus diubah ke `watch`/computed. |
+| `app/composables/usePageState.ts` | Key per tab (D8) + `clearPageState(tabId)`. Signature publik tetap. |
+| `app/plugins/list-query-memory.client.ts` | Memori per `${tabId}::${path}` + fallback per path; abaikan `_tab` saat cek kosong; bawa `_tab` saat restore; `clearQueryMemory(tabId)`. |
+| `app/stores/user.ts` | Panggil `resetTabs()` di `switchBranch`, `switchTenant`, `logout` (§9). |
+| `app/pages/notifications/index.vue`, `settings.vue` | Pakai `AppNavbar`. |
+| `app/pages/tenants/core-hr/data-operations.vue`, `app/pages/ess/attendance.vue` | Timer pause/resume di `onDeactivated`/`onActivated`. |
+| `app/pages/tenants/employee/[id].vue` | Key async ber-identitas untuk 4 fetch (lihat audit). |
+| `CLAUDE.md` (backoffice) | Catatan: halaman bisa di-cache per tab — state lewat `usePageState`; timer/listener global wajib pause di `onDeactivated`; key `useAsyncData` untuk data per record/query wajib ber-identitas. |
 
-**Audit key async (status per 2026-11-13)**
+**Audit key async (dicek ulang 2026-12-07)**
 
 | Halaman | Status |
 |---|---|
-| `tenants/employee/[id].vue` — `core-hr-employee-detail`, `core-hr-employee-reporting-line`, `core-hr-employee-account`, `core-hr-employee-account-permissions` | **Masih perlu diperbaiki** (dicek ulang 2026-11-13): key statis, id bervariasi. Ubah ke getter `() => \`...-${employeeId.value}\`` dengan `watch: [employeeId]`. `access-users` boleh tetap statis (data referensi). |
-| `tenants/attendance/rotation-simulations/[id].vue` | Aman — key sudah `attendance-schedule-simulation-${simulationId}`. |
-| `tenants/hr-setting/working-time/[id].vue` | Aman — key sudah `attendance-shift-${id}`. |
-| `tenants/employee/mutasi/[id].vue` | Aman — `getMutationBatch` memakai key `core-hr-mutation-request-batch-${id}`. |
-| `tenants/performance/reviews/[id].vue`, `goals/[id].vue` | Aman — `useFetch` dengan URL berisi id (auto-key). |
-| `platform/tenants/[id].vue` | Aman — state dari composable yang di-key per tenant. |
-| `tenants/salary/runs/[id].vue`, `salary/compensations/[employeeId].vue`, `hr-setting/payroll-schedules/[id].vue`, `hr-setting/salary-structures/[id].vue` (halaman baru) | Aman — fetch imperatif ke `ref` lokal per instance, bukan `useAsyncData` ber-key. |
-| List composable (`useLeaveRequests`, `useAttendanceRecords`, dll.) | Aman untuk data (key berisi query); `page`/`perPage` dari `usePagingState` ikut aman setelah D8. |
-| Key referensi bersama (`platform-users`, `access-roles`, `tenant-branches`, `core-hr-branches`, `platform-plans`, dll.) | Boleh tetap statis: datanya sama lintas tab. |
+| `tenants/employee/[id].vue` — `core-hr-employee-detail`, `-reporting-line`, `-account`, `-account-permissions` | **Masih key statis.** Ubah ke getter, mis. `() => \`core-hr-employee-detail-${employeeId.value}\`` (dua yang terakhir: berbasis `employee.value?.userId`). `access-users` boleh statis. |
+| Halaman detail lain yang tercatat di revisi 1 (`rotation-simulations/[id]`, `working-time/[id]`, `mutasi/[id]`, `performance/*/[id]`, `platform/tenants/[id]`, `salary/*`, `hr-setting/*-[id]`) | Aman per revisi 1. Ulang grep `useAsyncData\('` dengan string literal di Fase 3 untuk menangkap halaman yang ditambahkan sesudahnya. |
+| List composable | Aman (key berisi query); `page`/`perPage` aman setelah D8. |
+| Key referensi bersama (`platform-users`, `access-roles`, `tenant-branches`, dll.) | Boleh statis. |
 
 ## 11. Fase implementasi
 
 | Fase | Isi | Output |
 |---|---|---|
-| 0 | **Spike** 1 wrapper + 1 halaman detail: validasi `_tab`-keyed KeepAlive, nested `NuxtPage`, `RouteProvider`, `pageTransition mode: out-in`. | Keputusan final soal interaksi key/type-change di KeepAlive. |
-| 1 | Store + `useAppTabs` + plugin (`_tab` inject/afterEach) + persistensi + prune authz + scoping `usePageState` & `list-query-memory` per tab (D8, D9). | Tab bisa dibuat/diaktifkan lewat devtools; reload memulihkan; state halaman tidak bocor antar tab. |
-| 2 | `AppTabsBar` + integrasi `AppNavbar` + nav map ikon/label. | Strip tab tampil dan bisa dipakai. |
-| 3 | Open-in-new-tab (middle/ctrl/`+`), inner wrapper `keepalive`, audit & perbaikan key async. | Dua tab menu sama dengan filter berbeda terisolasi penuh. |
-| 4 | Branch reset, logout, tab terakhir, unauthorized prune, keyboard/overflow/mobile. | Edge case selesai. |
-| 5 | Verifikasi: `bun run lint`, `bun run typecheck`, uji manual skenario §13. | Siap review. |
+| 0 | **Spike** di branch terpisah: `pageKeyByTab` + `keepalive` di `app.vue`, satu wrapper (`tenants/leave`) + satu detail (`employee/[id]`). Validasi: (a) `gen` sudah berlaku di render pertama route baru; (b) `pageTransition out-in` + KeepAlive tidak berkedip/hang; (c) hidrasi SSR tanpa remount; (d) overlay terbuka saat pindah tab; (e) memori setelah buka-tutup 30 tab (heap snapshot). | Keputusan final §3.3/§3.6; bila (b) gagal, matikan transition untuk perpindahan tab. |
+| 1 | Store + utils + plugin + persistensi + prune + scoping `usePageState` & `list-query-memory` (D8, D9). | Tab bisa dibuat/diaktifkan lewat devtools; reload memulihkan; state tidak bocor. |
+| 2 | `AppTabsBar` + `AppNavbar` + nav map + i18n + `/notifications` pakai `AppNavbar`. | Strip tampil dan bisa dipakai. |
+| 3 | Open-in-new-tab, 8 wrapper → by-path, audit key async, timer & listener deactivated. | Dua tab menu sama terisolasi penuh. |
+| 4 | Reset di `switchBranch`/`switchTenant`/`logout`, batas tab, back/forward tab tertutup, keyboard/overflow/mobile. | Edge case selesai. |
+| 5 | `bun run lint`, `bun run typecheck`, uji manual §13; update `CLAUDE.md`. | Siap review. |
 
 ## 12. Risiko & mitigasi
 
 | Risiko | Mitigasi |
 |---|---|
-| Cache KeepAlive bocor antar tab karena key async statis | Audit §10; key detail ber-identitas; verifikasi dengan dua tab detail berbeda. |
-| KeepAlive dengan key sama tetapi tipe komponen berbeda (ganti modul dalam satu tab) | Key top-level menyertakan `route.matched[0]?.path`; validasi di spike. |
-| Filter berubah memicu remount | Dihindari: key inner = `route.path` (bukan query), top-level = `_tab`. 13 wrapper `fullPath` wajib diganti. |
-| `usePageState` / paging / sort tabel bocor antar dua tab menu sama | D8: key per tab; uji skenario §13 no. 12. |
-| `list-query-memory` memulihkan filter tab lain, atau tidak pernah jalan karena `_tab` | D9; uji skenario §13 no. 13. |
-| Memori `page-state` menumpuk dari tab yang ditutup | Hapus entri berprefix `tabId` saat close; reset total saat ganti cabang (reload). |
-| `_tab` hilang saat navigasi manual | `beforeEach` menyuntikkan ulang; `useListFilters` mempertahankan query asing. |
-| URL tercemar `_tab` | Hanya saat multi-tab; nilai pendek; tidak memengaruhi breadcrumb/middleware. |
-| Memori membengkak | `keepalive.max = 50`, tab closable, reset saat ganti cabang. |
-| `UDashboardPanel` header pecah karena baris tambahan | Bar dibungkus fragment/`div`; uji di beberapa modul; gunakan slot header yang ada. |
-| Middle-click bentrok dengan perilaku browser | Tangani `auxclick`, `preventDefault`, `stopPropagation` hanya untuk link sidebar. |
-| Unsaved form hilang saat tab ditutup | Di luar cakupan v1; opsi guard `useUnsavedChanges` per halaman nanti. |
-| Logout menyisakan cache admin | KeepAlive berada di dalam `NuxtLayout`; pindah ke layout `auth` meng-unmount cache. Ditambah `tabs.clear()`. |
+| Key async statis membuat dua tab berbagi data | Audit §10; uji dua detail karyawan berbeda. |
+| Instance tab tertutup tidak bisa dikeluarkan dari cache (R4) | `MAX_TABS` 10, `max` 12, timer di-pause; spike mengukur heap. |
+| Instance basi saat kembali ke modul dalam satu tab (R5) | `gen` per tab di key. |
+| Data list basi setelah create/edit | Tidak ada inner keepalive (R3); child tetap remount dalam satu tab. Tab background menampilkan data saat terakhir dilihat (perilaku tab browser) — tersedia "Reload Tab". |
+| Page-key berupa arrow inline memicu loading bar macet | `pageKeyByTab` sebagai fungsi util (R1). |
+| Filter berubah memicu remount | 8 wrapper by-fullPath diganti by-path. |
+| `usePageState`/paging/sort bocor antar tab | D8; uji §13 no. 12. |
+| `list-query-memory` salah tab / tidak jalan | D9; uji §13 no. 13. |
+| Timer/listener halaman tab lain tetap jalan | §3.6; aturan baru di `CLAUDE.md`. |
+| Hydration mismatch strip tab | `<ClientOnly>`; ID tab pertama deterministik. |
+| Tab dari user/tenant lain muncul setelah login ulang | Key storage per user + tenant; reset di logout/switch. |
+| `UDashboardPanel` header pecah karena baris tambahan | Uji di beberapa modul; strip di dalam `#header`. |
+| `pageTransition out-in` + KeepAlive | Spike (b). |
+| Unsaved form hilang saat tab ditutup | Di luar cakupan v1. |
 
 ## 13. Skenario uji / definition of done
 
 1. Buka dua tab Leave Request dengan status berbeda → filter, data, dan scroll masing-masing tetap.
-2. Trigger fetch di tab A, pindah ke tab B sebelum selesai → hasil fetch masuk ke tab A, bukan B.
-3. Reload saat multi-tab → daftar tab pulih, tab aktif memuat data benar.
-4. Ganti cabang → semua tab hilang, satu tab baru untuk halaman saat ini dengan data cabang baru.
-5. Middle/Ctrl-click sidebar → tab baru muncul; klik biasa → tab aktif berganti konten tanpa menambah tab.
-6. Filter Apply/Preset/Reset di tab aktif → halaman tidak remount, `_tab` tetap.
-7. Buka dua detail karyawan berbeda → data tidak tertukar.
+2. Trigger fetch di tab A, pindah ke tab B sebelum selesai → hasil masuk ke tab A.
+3. Reload saat multi-tab → daftar tab pulih, tab aktif benar; tab background di-mount saat diklik dengan filter dari URL.
+4. Ganti cabang dan ganti tenant → semua tab hilang, satu tab untuk halaman saat ini dengan data baru, URL tanpa `_tab` lama.
+5. Ctrl/Cmd-click sidebar → tab baru di background; klik biasa → tab aktif berganti konten.
+6. Filter Apply/Preset/Reset → tidak remount, `_tab` tetap.
+7. Dua detail karyawan berbeda → data tidak tertukar.
 8. Permission dicabut / tier berubah → tab terkait hilang saat restore/aktivasi.
-9. Close / Close Others / Close All / tab terakhir.
-10. Keyboard `←`/`→` dan overflow pada viewport sempit.
+9. Close / Close Others / Close All / tab terakhir / Reload Tab.
+10. Keyboard dan overflow pada viewport sempit.
 11. `bun run lint` dan `bun run typecheck` bersih.
-12. Dua tab Leave Request: ubah search, sort kolom, halaman, dan page size di tab A → tab B tidak berubah, dan sebaliknya.
-13. Di tab A set filter, pindah ke modul lain lewat sidebar, lalu kembali lewat sidebar → filter tab A pulih (bukan filter terakhir dari tab B); `_tab` tetap ada.
-14. Tutup tab → entri `page-state` milik tab itu terhapus (cek lewat devtools).
+12. Dua tab Leave Request: ubah search, sort, halaman, page size di tab A → tab B tidak berubah.
+13. Di tab A set filter, pindah modul lewat sidebar, kembali lewat sidebar → filter tab A pulih; `_tab` tetap.
+14. Tutup tab → entri `page-state` dan memori query milik tab itu terhapus.
+15. Tab A: Leave → Employee → Leave → halaman Leave dimuat segar (bukan instance lama).
+16. List → create → simpan → kembali ke list dalam tab yang sama → data baru tampil.
+17. Ganti bahasa → label semua tab ikut berganti; tidak ada loading bar yang macet.
+18. Buka Data Operations di tab A, pindah ke tab B → polling berhenti (cek network); kembali ke A → polling lanjut.
+19. Back browser ke URL tab yang sudah ditutup → tidak muncul tab baru; konten tampil di tab aktif.
+20. Buka tab ke-11 → toast batas, tidak ada tab baru.
+21. Logout lalu login sebagai user lain di tab browser yang sama → tidak ada tab user sebelumnya.
 
-## 14. Keterbatasan & keputusan tertunda
+## 14. Keterbatasan
 
-- **Back/Forward browser bersifat global**, bukan per tab, karena hanya ada satu Vue Router. Per-tab history membutuhkan stack manual dan intervensi `popstate`; **disarankan ditunda** kecuali diminta.
-- **Ganti modul di dalam tab yang sama** mengganti konten tab tersebut; state modul lama bisa tetap di cache sampai terviksi `max`.
-- **Duplikat URL identik** (path + query sama persis) tidak dibuat sebagai dua instance terpisah; klik URL yang sama akan mengaktifkan tab yang sudah ada. Duplikat yang didukung adalah dua tab dengan query/filter berbeda.
+- **Back/Forward browser global**, bukan per tab (satu Vue Router). Riwayat per tab ditunda.
+- **Duplikat URL identik** (path + query sama) tetap dua tab bila dibuka eksplisit sebagai tab baru; tidak ada dedup otomatis.
+- **State `usePageState` tab background hilang saat reload aplikasi**; filter di URL tetap.
+- **Instance tab tertutup tetap di memori** sampai tergeser LRU (R4).
 - **Unsaved form guard** saat menutup tab belum termasuk v1.
-- Reload setelah ganti cabang membuat tab aktif kehilangan state transient; ini disengaja demi konsistensi data.
 
-## 15. Referensi kode
+## 15. Pertanyaan terbuka (sudah diputuskan saat implementasi)
 
-- `app/layouts/default.vue` — struktur sidebar + konten, `topLinks`/`bottomLinks`.
-- `app/components/AppNavbar.vue` — titik integrasi strip tab.
-- `app/app.vue` — `NuxtPage` global untuk KeepAlive.
-- `app/composables/useListFilters.ts` — sinkronisasi filter ke URL dan preservasi query asing.
-- `app/composables/usePageState.ts` — state halaman non-URL per path (perlu scoping per tab).
-- `app/composables/useRememberedQuery.ts`, `app/plugins/list-query-memory.client.ts` — memori query per path.
-- `app/components/AppDataTable.vue`, `app/components/AppListPage.vue` — `persist-key` untuk state tabel.
-- `app/stores/user.ts` (`switchBranch`), `app/components/TeamsMenu.vue` — titik ganti cabang.
+| # | Pertanyaan | Rekomendasi |
+|---|---|---|
+| Q1 | Strip tab di layar kecil (< `lg`) dan di ESS (termasuk PWA terpasang dengan bottom nav)? | **Diputuskan:** disembunyikan di bawah `lg` (`max-lg:hidden`), termasuk ESS mobile; di desktop ESS tetap tampil. |
+| Q2 | Middle-click link sidebar: buka tab app (intercept) atau tetap buka tab browser asli? | **Diputuskan:** middle-click dan Shift-click tetap perilaku browser; Ctrl/Cmd-click pada link sidebar membuka tab app di background. Context menu "Open in new tab" pada link sidebar tidak dibuat (menu klik kanan browser tetap). |
+| Q3 | Batas tab 10 cukup? | **Diputuskan:** 10 (`MAX_TABS`), KeepAlive `max` 12; ditinjau ulang setelah ukur heap. |
+
+## 16. Referensi kode
+
+- `app/app.vue` — `NuxtPage` global.
+- `app/utils/pageKey.ts` — fungsi page-key stabil (`ce6711e`).
+- `app/layouts/default.vue` — sidebar, `topLinks`/`bottomLinks`, `flattenNavItems`, `isEssView`.
+- `app/components/AppNavbar.vue` — titik integrasi strip.
+- `app/composables/useListFilters.ts`, `usePageState.ts`, `useRememberedQuery.ts`; `app/plugins/list-query-memory.client.ts`.
+- `app/components/AppDataTable.vue`, `AppListPage.vue` — `persist-key`.
+- `app/stores/user.ts` — `switchTenant` (:710), `switchBranch` (:744), `logout` (:800).
 - `app/middleware/auth.global.ts` — auth/authz per navigasi.
-- `app/stores/user.ts` — `isAuthenticated`, `personaTier`, `currentBranchId`.
-- `node_modules/nuxt/dist/pages/runtime/page.js` — dukungan `keepalive`/`pageKey` pada `NuxtPage`.
-- `node_modules/nuxt/dist/app/components/route-provider.js` — snapshot route per instance (isolasi `useRoute()` pada halaman ter-cache).
+- `node_modules/nuxt/dist/pages/runtime/page.js:92-171` — key, KeepAlive, `PageRouteProvider` bernama per komponen.
+- `node_modules/nuxt/dist/app/components/route-provider.js` — snapshot route per instance.
