@@ -20,6 +20,7 @@ Semua endpoint mengikuti envelope response standar HRMS (`success` + `data`/`err
 | POST | `/auth/password/reset` | Setel ulang password via token | Publik |
 | POST | `/auth/password/change` | Ganti password (login) | Bearer |
 | GET | `/auth/password/policy` | Aturan password untuk petunjuk & validasi di UI | Publik |
+| POST | `/auth/users/{id}/password/reset` | Admin menyetel password baru untuk user lain | Bearer + `users:write` |
 | POST | `/auth/email/verify` | Verifikasi email | Publik |
 | POST | `/auth/mfa/enroll` | Daftarkan MFA | Bearer |
 | POST | `/auth/mfa/verify` | Verifikasi kode MFA | Publik* |
@@ -235,6 +236,22 @@ Publik (halaman reset password belum punya sesi). Mengembalikan aturan yang sama
 - `min_length` — `PASSWORD_MIN_LENGTH`.
 - `passphrase_min_length` — mulai panjang ini, password tidak wajib campuran huruf + angka/simbol.
 - `history_count` — `PASSWORD_HISTORY_COUNT`; password baru tidak boleh sama dengan sekian password terakhir (dan tidak boleh sama dengan password saat ini).
+
+---
+
+## 8b. POST /auth/users/{id}/password/reset
+
+Reset paksa oleh admin (mis. user terkunci). Platform staff boleh ke user mana pun; admin tenant hanya ke anggota tenantnya sendiri (bukan anggota → `AUTH_USER_NOT_FOUND`; akun yang juga dipakai tenant lain → `SHARED_ACCOUNT`). Password **ditentukan admin** — diketik atau dibuat otomatis di UI (`AdminResetPasswordModal` di backoffice); server tidak membuat dan tidak mengembalikan password. Semua sesi user dicabut.
+
+**Header:** `Authorization: Bearer <access_token>`
+```json
+{ "new_password": "••••••••" }
+```
+**Response `200 OK`**
+```json
+{ "id": "<user_id>" }
+```
+**Error:** `WEAK_PASSWORD`, `SAME_PASSWORD`, `PASSWORD_REUSED` (policy sama dengan §8a), `AUTH_USER_NOT_FOUND`, `SHARED_ACCOUNT`.
 
 ---
 
