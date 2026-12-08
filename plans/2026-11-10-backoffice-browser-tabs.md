@@ -1,12 +1,12 @@
 <!-- 📁 plans/2026-11-10-backoffice-browser-tabs.md -->
-# Rencana: Layer Tab Mirip Browser di Backoffice
+# Rencana: Tab per Menu Sidebar di Backoffice
 
 | | |
 |---|---|
-| **Status** | **Diimplementasikan 2026-12-07 (belum di-commit), menunggu uji browser.** Fase 1–4 selesai di kode; lint & typecheck bersih untuk file yang disentuh. Item spike Fase 0 dan skenario §13 belum diuji di browser. Pertanyaan §15 diputuskan memakai rekomendasi. Catatan implementasi di §0.1. |
+| **Status** | **Revisi 3 (2026-12-08) diimplementasikan, menunggu uji browser.** Model berubah dari tab mirip browser menjadi **satu tab per item sidebar** (§0.2). Revisi 3 menggantikan semua bagian dokumen ini yang menyebut `?_tab`, tab duplikat, Ctrl/Cmd-click, dan tombol `+`; bagian lain (KeepAlive per tab, `AppModulePage`, strip UI, reset, timer) tetap berlaku. |
 | **Tanggal** | 2026-11-10. Revisi 1: 2026-11-13 (commit `41bb60e`, persistensi state halaman `f099ef4`). **Revisi 2: 2026-12-07** — diverifikasi ulang ke backoffice `ff7d4ff` (116 commit sesudah revisi 1) dan ke internal Nuxt 4.5.2; ringkasan perubahan di §0. |
 | **Pemicu** | Admin ingin membuka beberapa halaman sekaligus dalam satu sesi backoffice, masing-masing dengan konteks data sendiri (mis. dua tab Leave Request dengan filter berbeda), tanpa login ulang dan tanpa keluar dari satu sesi auth/authz. Perilaku tab meniru tab browser: buka, switch, tutup, dan state halaman tetap hidup saat berpindah tab. |
-| **Keputusan user** | (1) Strip tab diletakkan **di bawah AppNavbar** (di atas body halaman). (2) State halaman **disimpan penuh** lewat KeepAlive, termasuk filter dan fetch yang sedang berjalan. (3) Tab boleh **duplikat untuk menu yang sama** asalkan filter state-nya berbeda. (4) Tab **dibuat hanya saat "open new tab"**; navigasi biasa memindahkan tab aktif. (5) **Tanpa pinned home tab.** (6) Ikon & label tab diambil dari **sidebar**. (7) Ganti cabang **me-reset semua tab**. (8) Daftar tab **bertahan saat reload** (sessionStorage) untuk semua portal (`/platform`, `/tenants`, `/ess`). |
+| **Keputusan user** | **Revisi 3 menggantikan (3) dan (4)**, lihat §0.2. (1) Strip tab diletakkan **di bawah AppNavbar** (di atas body halaman). (2) State halaman **disimpan penuh** lewat KeepAlive, termasuk filter dan fetch yang sedang berjalan. (3) Tab boleh **duplikat untuk menu yang sama** asalkan filter state-nya berbeda. (4) Tab **dibuat hanya saat "open new tab"**; navigasi biasa memindahkan tab aktif. (5) **Tanpa pinned home tab.** (6) Ikon & label tab diambil dari **sidebar**. (7) Ganti cabang **me-reset semua tab**. (8) Daftar tab **bertahan saat reload** (sessionStorage) untuk semua portal (`/platform`, `/tenants`, `/ess`). |
 | **Modul terdampak** | Hanya HR-SYSTEM-BACKOFFICE (layout, navbar, routing, store user). Tidak ada perubahan API/backend dan tidak ada perubahan kontrak auth/authz. |
 | **Repo terkait** | HR-SYSTEM-BACKOFFICE (utama), HR-SYSTEM-DOCS |
 | **Mengubah keputusan** | Tidak mengubah dokumen modul mana pun. Dokumen ini menambah lapisan UI/routing di atas arsitektur navigasi yang sudah ada (lihat `CLAUDE.md` backoffice: "sidebar hanya, tanpa top nav duplikat"). |
@@ -29,6 +29,36 @@
 | R10 | SSR aktif (tidak ada `ssr: false`); `sessionStorage` hanya ada di client. | `AppTabsBar` dibungkus `<ClientOnly>`; ID tab fallback harus deterministik di server dan client (§3.1). |
 | R11 | Inkonsistensi lama: D4 menyebut `_tab` hanya saat multi-tab, §3.2 menyuntik `_tab` di setiap navigasi. | Disatukan: **`_tab` selalu ada** setelah hidrasi (D4). |
 | R12 | `sessionStorage` dibagi oleh semua login di tab browser yang sama. | Key storage di-scope per user + tenant (§8). |
+
+## 0.2 Revisi 3 (2026-12-08): satu tab per menu sidebar
+
+Permintaan user: tab tidak lagi murni seperti tab browser. Setiap menu sidebar yang punya halaman sendiri adalah satu tab dengan state tetap. Pindah menu akan membuka tab menu itu: tab baru dengan state baru, atau tab yang sudah ada dengan state terakhirnya. Klik menu yang tab-nya sudah ada akan kembali ke tab itu.
+
+| Topik | Keputusan user |
+|---|---|
+| Unit tab | Per item sidebar yang punya halaman (Leave Request, Leave Balances, Daily Records, Working Time, …), bukan grup. Halaman detail/create/edit ikut tab item induknya (`/tenants/leave/requests/5` → tab Leave Request). |
+| Batas | 10 tab. Membuka menu ke-11 ditolak dengan toast sampai user menutup tab. |
+| Deep link ke menu yang tab-nya sudah ada | Tab itu aktif dan pindah ke URL link; filter list tetap tersimpan dan muncul lagi saat kembali ke list. |
+| Ctrl/Cmd-click sidebar, tombol `+` | Dihapus; Ctrl/Cmd-click kembali ke perilaku browser. |
+
+Desain:
+
+- **Identitas dari path, tanpa `?_tab`.** `menuKeyOf(path)` = path item sidebar dengan longest-prefix (`utils/tabs.ts` `matchMenuPath`). Root portal (`/tenants`, `/platform`, `/ess`) hanya cocok bila path persis sama. Halaman yang tidak dicakup item sidebar (`/tenants/account/*`, `/tenants/approvals`, …) memakai path top-level halamannya (`tabModuleOf`) sebagai tab sendiri.
+- **`id` stabil vs `menuKey` yang dihitung ulang.** Sidebar baru lengkap setelah permission/entitlement termuat, jadi `menuKey` tab dihitung ulang setiap kali peta sidebar berubah. Bila dua tab jatuh ke menu yang sama, tab aktif dipertahankan. Key KeepAlive (`tab:<id>:<gen>`) memakai `id`, sehingga halaman tidak remount. Peta sidebar digabung, tidak pernah dipangkas, karena sidebar berganti isi antara `/tenants` dan `/ess`.
+- **Kembali ke tab** (`plugins/app-tabs.client.ts`): navigasi ke URL bare sebuah menu (sidebar, breadcrumb) dari tab lain diarahkan ke URL terakhir tab itu, termasuk detail yang sedang terbuka. Di dalam tab yang sama, URL bare membuka list dengan filter yang dipulihkan `list-query-memory`.
+- **State per path.** Path ↔ tab kini 1:1, jadi `usePageState` dan `list-query-memory` kembali di-key per path. Menutup tab menghapus state dan memori query semua path milik menu itu: membuka menu lagi dimulai bersih.
+- **Tutup tab terakhir / Close all** → Dashboard portal di tab baru.
+- Storage `app-tabs:v2:<user>:<tenant>` berisi `{ id, menuKey, fullPath }`; data v1 diabaikan dan ikut dihapus saat reset.
+
+Skenario uji tambahan:
+
+1. Leave Request (filter) → Daily Records → klik Leave Request di sidebar: tab lama aktif dengan filter dan scroll; tidak ada tab ketiga.
+2. Leave Request → detail #5 → Leave Balances → klik Leave Request: kembali ke detail #5. Breadcrumb dari detail → list berfilter.
+3. Dashboard → link detail cuti saat tab Leave Request ada: tab itu aktif menampilkan detail.
+4. 10 menu terbuka → menu ke-11 ditolak dengan toast; tutup satu → bisa.
+5. Tutup tab Leave Request → buka lagi: filter default.
+6. Reload dengan beberapa tab di `/tenants/leave/requests`: strip pulih, tidak ada tab ganda setelah entitlement termuat.
+7. `/tenants/account/*` dari UserMenu → tab sendiri. `/platform/tenants` → detail tenant → satu tab.
 
 ## 0.1 Catatan implementasi (2026-12-07)
 
