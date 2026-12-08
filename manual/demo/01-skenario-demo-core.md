@@ -37,7 +37,6 @@ Label UI dikutip persis sesuai tampilan aplikasi berbahasa Inggris.
 | Variabel | Nilai | Alasan |
 |---|---|---|
 | `APP_ENV` | `development` | Memunculkan panel **Manual date & time (testing)** di **ESS → My Attendance**, sehingga karyawan bisa absen pada tanggal/jam yang ditentukan (tanpa menunggu jam kerja sungguhan) |
-| `PAYROLL_ALLOW_SELF_APPROVAL` | `true` | Secara default pembuat payroll run **tidak boleh** menyetujuinya sendiri (*maker-checker*). Variabel ini membuka pengecualian tersebut agar HR Admin bisa membuat sekaligus menyetujui run |
 
 Restart API setelah mengubah `.env`. Pastikan juga plan tenant menyertakan
 fitur `attendance.overtime` (menu lembur hanya tampil bila fitur ini aktif).
@@ -77,10 +76,13 @@ langkah ini harus diarahkan langsung ke HR Admin:
 2. Buka kebijakan **All — default policy** → **Edit policy**.
 3. Pada langkah approval, ubah approver menjadi **Specific user** → pilih akun
    **HR Admin**.
-4. Simpan.
+4. Aktifkan **Pengaju boleh menyetujui dokumennya sendiri**.
+5. Simpan.
 
-> Kombinasi **Specific user = HR Admin** + `PAYROLL_ALLOW_SELF_APPROVAL=true`
-> membuat tombol **Approve** muncul untuk HR Admin pada run buatannya sendiri.
+> Kombinasi **Specific user = HR Admin** + **Pengaju boleh menyetujui dokumennya
+> sendiri** membuat tombol **Approve** muncul untuk HR Admin pada run buatannya
+> sendiri. Run yang sudah di-submit sebelum setelan diubah harus ditolak lalu
+> di-submit ulang.
 
 ### A4. Generate periode payroll (wajib)
 
@@ -250,7 +252,7 @@ run *approved*) → tunjukkan rincian → **Download PDF**.
 | Clock In ditolak di luar jendela clock-in | Jam simulasi terlalu jauh dari jam shift | Pakai jam dekat 08:00 (mis. 07:55) |
 | Clock In ditolak *on approved full-day leave* | Tanggal absen bentrok dengan tanggal cuti | Pakai tanggal lain sesuai kartu contekan |
 | Tombol **Approve** cuti/lembur tidak muncul | Akun HR Admin terhubung ke karyawan yang bersangkutan / tidak punya izin approve | Periksa akun HR Admin (A2) |
-| Tombol **Approve** payroll run tidak muncul | Policy Payroll run belum **Specific user = HR Admin** atau `PAYROLL_ALLOW_SELF_APPROVAL` bukan `true` | Lihat A1 & A3 |
+| Tombol **Approve** payroll run tidak muncul | Policy Payroll run belum **Specific user = HR Admin** atau **Pengaju boleh menyetujui dokumennya sendiri** belum aktif | Lihat A1 & A3 |
 | Karyawan tidak muncul di payroll run | Kompensasi masih draft / Effective From setelah akhir periode | Aktifkan kompensasi, lalu **Recalculate** |
 | Payslip error *no tax profile* | Profil pajak belum disimpan | **Save Tax Profile**, lalu **Recalculate** |
 | Payslip terblokir karena lembur | Lembur *pending review* | Daily Records → **View Overtime** → **Save Review**, lalu **Recalculate with fresh attendance data** |
@@ -273,4 +275,3 @@ run *approved*) → tunjukkan rincian → **Download PDF**.
 | Seed default | `HR-SYSTEM-API/internal/modules/{core-hr,attendance,leave,payroll}/seed_*.go` |
 | Approval | `HR-SYSTEM-API/internal/modules/approval/application/engine/access.go`, `engine.go`, `domain/entity/request.go` |
 | Payroll | `HR-SYSTEM-API/internal/modules/payroll/application/payrollrun/command/approve_run.go`, `interfaces/http/payrollrun/handler.go` |
-| Config | `HR-SYSTEM-API/internal/shared/config/config.go` (`PAYROLL_ALLOW_SELF_APPROVAL`) |

@@ -20,12 +20,15 @@
   "document_type": "leave_request",
   "subtype_ref": null,
   "name": "Cuti — atasan lalu HR",
+  "allow_self_approval": false,
   "steps": [
     { "approver_type": "direct_manager", "manager_level": 1, "manager_of": "subject", "on_unresolved": "any_approver" },
     { "approver_type": "user", "approver_user_id": "usr_...", "role_id_hint": "role_...", "on_unresolved": "skip" }
   ]
 }
 ```
+
+`allow_self_approval` (opsional, default `false`) — pengaju/pemilik dokumen boleh approve dokumennya sendiri. Pada `PUT /policies/{id}` field yang tidak dikirim mempertahankan nilai lama. Respons policy dan timeline approval menyertakan `allow_self_approval`.
 
 Error: `422 INVALID_APPROVAL_POLICY` (kombinasi field step tidak valid, document type tidak dikenal, `manager_of=subject` untuk dokumen tanpa subject), `409 APPROVAL_POLICY_EXISTS` (sudah ada policy untuk document type + subtype yang sama).
 

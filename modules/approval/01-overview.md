@@ -36,6 +36,18 @@ Terjadi bila atasan tidak ada, atasan tidak punya akun login, atau karyawan acua
 | `fallback_user` | Dialihkan ke `fallback_user_id`. |
 | `skip` | Step dilewati. Bila semua step terlewati, dokumen langsung disetujui. |
 
+### Approve dokumen sendiri (`allow_self_approval`)
+
+Setiap policy punya boolean `allow_self_approval` (default `false`), disnapshot ke request saat submit sehingga perubahan policy tidak memengaruhi dokumen yang sudah berjalan.
+
+| | `false` (default) | `true` |
+|---|---|---|
+| Step yang approver-nya pengaju atau pemilik dokumen | Dilewati (`skipped`); bila semua step terlewati, dokumen langsung disetujui | Tetap berjalan; pengaju/pemilik memutuskannya sendiri |
+| Step `any_approver` | Tidak boleh diputuskan pengaju/pemilik | Boleh diputuskan pengaju/pemilik yang punya izin approve |
+| Payroll run (maker-checker) | Pembuat run tidak boleh menyetujui | Pembuat run boleh menyetujui (menggantikan env `PAYROLL_ALLOW_SELF_APPROVAL` yang dihapus) |
+
+Payroll run tanpa policy selalu memakai maker-checker. Approval satu-langkah di modul pemilik tanpa policy (mis. review lembur) tetap menolak pengaju sendiri.
+
 ## 4. Document type terdaftar
 
 | Key | Pemilik | Subject? | Subtype |

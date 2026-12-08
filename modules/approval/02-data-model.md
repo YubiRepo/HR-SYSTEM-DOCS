@@ -11,6 +11,7 @@ Migrasi: `20261110000003_create_approval_tables`. Kolom `document_id`, `subject_
 | `subtype_ref` | UUID null | Mis. `leave_type_id`; null = policy default |
 | `name` | string | |
 | `is_active` | bool | Policy nonaktif diabaikan saat submit |
+| `allow_self_approval` | bool, default false | Pengaju/pemilik dokumen boleh approve dokumennya sendiri (lihat 01-overview §3) |
 
 Unik: `(tenant_id, document_type, subtype_ref)` (null diperlakukan sebagai satu nilai).
 
@@ -37,6 +38,7 @@ Simpan policy = ganti seluruh step (delete + insert).
 | `status` | enum | `pending` / `approved` / `rejected` / `cancelled` |
 | `current_step` | int | Step yang sedang berjalan |
 | `submitted_at`, `completed_at` | timestamp | |
+| `allow_self_approval` | bool | Snapshot `allow_self_approval` policy saat submit |
 
 Unik parsial: satu request `pending` per dokumen. Request yang selesai tetap sebagai riwayat; dokumen yang diajukan ulang mendapat request baru.
 

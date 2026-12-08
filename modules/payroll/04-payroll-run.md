@@ -42,7 +42,7 @@ Payroll sensitif, maka **yang menghitung ≠ yang menyetujui**:
 | **Maker** (payroll officer) | `payroll:run` | Buat & hitung run |
 | **Checker** (finance/HR manager) | `payroll:approve` | Tinjau & setujui |
 
-Sistem menolak bila aktor yang menyetujui sama dengan yang membuat (escape hatch `PAYROLL_ALLOW_SELF_APPROVAL` hanya untuk testing lokal).
+Sistem menolak bila aktor yang menyetujui sama dengan yang membuat, kecuali run dirutekan lewat approval policy `payroll_run` yang mengaktifkan `allow_self_approval` (lihat modules/approval/01-overview.md). Run tanpa policy selalu memakai maker-checker.
 
 **Pembayaran (P8):** setelah run `approved`, keuangan membuat **payment batch** (transfer bank — opsional per bank — atau tunai / lainnya). Tiap payslip ok dibayar ke rekening utama karyawan atau di-split ke beberapa rekening. File bank diunduh dari batch; hasil transfer dicatat per payment atau sekaligus. Run berubah `paid` otomatis saat seluruh net terbayar.
 
