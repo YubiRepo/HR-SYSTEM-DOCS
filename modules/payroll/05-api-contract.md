@@ -120,7 +120,7 @@ Kompensasi (`POST /payroll/employees/{id}/compensations` dan `/compensations/bul
 | GET | `/payroll/runs` | Daftar run | `payroll:read` |
 | POST | `/payroll/runs` | Buat run (draft) | `payroll:run` |
 | POST | `/payroll/runs/preview` | Body sama dengan buat run → `{ period, pay_date, count, employee_ids }` (P5a) | `payroll:run` |
-| PUT | `/payroll/runs/{id}` | Ubah run **draft** (P5a) | `payroll:run` |
+| PUT | `/payroll/runs/{id}` | Ubah run **draft** (P5a). Run **calculated** hanya boleh ubah peserta (branch, `target_filter`, rekonsiliasi pajak) — periode, tanggal bayar, dan jenis harus sama; lalu hitung ulang | `payroll:run` |
 | DELETE | `/payroll/runs/{id}` | Hapus run draft / calculated beserta payslip (P5a) | `payroll:run` |
 | POST | `/payroll/runs/{id}/reject` | `{ reason }` (atau `{ note }` dari inbox) — in review → calculated, alasan di `review_note` (P5a); dengan policy approval = keputusan step berjalan (P7) | approver step / `payroll:approve` |
 | GET | `/payroll/runs/{id}/approval` | Timeline approval (null bila tidak lewat engine) — P7 | `payroll:read` / peserta approval |
