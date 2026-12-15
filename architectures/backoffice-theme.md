@@ -14,7 +14,7 @@ Sumber: `HR-SYSTEM-BACKOFFICE/app/assets/css/theme.css` (salinan dari `platform-
 
 | Token | Mode terang | Mode gelap |
 | --- | --- | --- |
-| `--ui-primary` | brand-600 | brand-300 |
+| `--ui-primary` | campuran 65% brand-600 + 35% brand-500 (sedikit lebih cerah dari platform-service) | campuran 65% brand-300 + 35% brand-200 |
 | Kartu / modal (`--ui-bg`) | putih | `#111111` |
 | Area konten (`bg-canvas`) | `#FFFFFF` | `#0A0A0A` |
 | Sidebar / navbar (`bg-sidebar`, `bg-navbar`) | sama dengan `--ui-bg` | `#0F0F0F` |
