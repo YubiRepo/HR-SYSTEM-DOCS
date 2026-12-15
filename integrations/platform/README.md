@@ -3,10 +3,12 @@
 
 HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun, company, cabang, role, dan langganan dikelola di platform, sedangkan HR mengelola data HR. Mode ini dipilih lewat environment (`PLATFORM_ENABLED`), sehingga satu kode melayani dua mode. Dokumen modul (`modules/*`) tetap menggambarkan HR mandiri; folder ini menjelaskan apa yang berbeda di mode platform.
 
+Mulai dari [Mode Mandiri, Mode Platform, dan Migrasi](./mode-dan-migrasi.md) untuk cara menjalankan masing-masing mode dan memindahkan deployment mandiri ke platform.
+
 | | |
 |---|---|
-| **Status** | Identitas & otorisasi (P0–P7), entitlement (E0–E6, E-K2), dan cabang aktif (C1–C3) selesai di platform-dev. |
-| **Branch** | HR-SYSTEM-API & HR-SYSTEM-BACKOFFICE: `platform-service-integration-2` (berisi `-1`) |
+| **Status** | Identitas & otorisasi (P0–P7), entitlement (E0–E6, E-K2), dan cabang aktif (C1–C3) selesai di platform-dev. Impor tenant mandiri, login langsung di HR, dan app launcher selesai (belum diuji di browser/staging). |
+| **Branch** | HR-SYSTEM-API & HR-SYSTEM-BACKOFFICE: `platform-service-integration-1` (sudah berisi seluruh `-2`) |
 | **Lingkungan uji** | platform-dev (worktree `*-DEV-PLATFORM`, DB `hr_system_platform`, API `:8112`, backoffice `:3133`) |
 | **Platform** | `platform-service`: panduan integrasi di console `/docs` |
 
@@ -16,7 +18,8 @@ HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun
 - **Tenant HR = company platform**, dibuat otomatis saat company pertama kali membuka HR. Cabang disalin dari platform. User HR global, ditautkan ke user platform (`platform_user_id`).
 - **Role HR adalah role sistem di platform:** `tenant_admin` ("HR Admin", otomatis untuk admin company), `branch_admin` ("HR Admin Cabang"), `employee` ("Karyawan"). Katalog permission dan benefit HR disinkron saat API start dan lewat `make pdev-platform-sync`.
 - **Langganan di platform:** plan Free (default otomatis), Starter, Pro, Enterprise. HR membaca entitlement platform untuk fitur dan kuota, dan melaporkan pemakaian karyawan dan mesin absensi.
-- **Masuk HR** lewat SSO dari console (launcher), atau login langsung ke solution `hr-system`.
+- **Masuk HR** lewat halaman login HR sendiri (password diperiksa platform, lalu pilih company), atau lewat console (SSO). App launcher di navbar HR membuka aplikasi lain company dan console.
+- **Migrasi:** deployment HR mandiri dipindah ke platform lewat impor per tenant (`make <env>-import-*`), lihat [mode-dan-migrasi.md](./mode-dan-migrasi.md).
 - **Sinkron** lewat webhook platform; cache sesi, permission, dan entitlement dibuang saat ada perubahan.
 
 ## Perbedaan per modul
@@ -32,7 +35,7 @@ HR-SYSTEM dapat berjalan sebagai **solution** dari Platform Service: login, akun
 | **Kursi akun** | `max_users` dihitung lokal | Dihitung platform (`platform.members`); dicek lewat `entitlements/check`; `SEAT_LIMIT_REACHED` → `LIMIT_EXCEEDED` |
 | **Pemakaian** | Dihitung lokal | Juga dilaporkan ke platform (gauge `max_employees`, `max_devices`): setelah tulis sukses dan rekonsiliasi per jam di proses API |
 | **Worker** | — | Mode platform untuk impor karyawan dan mutasi terjadwal: entitlement platform, akun platform, kuota cabang |
-| **Backoffice** | Halaman login, pengguna, role, langganan, invoice | Login lewat console. Pengguna, role, langganan membuka console; tab Tagihan menampilkan plan & kuota; toast batas plan dengan tautan console; pemilih cabang aktif memanggil `switch-branch` platform |
+| **Backoffice** | Halaman login, pengguna, role, langganan, invoice | Halaman login HR memeriksa password ke platform (`POST /auth/login`, pilih company bila lebih dari satu) atau "Masuk lewat Console" (SSO); logout kembali ke login HR; app launcher di dekat lonceng notifikasi. Pengguna, role, langganan membuka console; tab Tagihan menampilkan plan & kuota; toast batas plan dengan tautan console; pemilih cabang aktif memanggil `switch-branch` platform |
 
 ## Endpoint HR yang ditolak `403 PLATFORM_MANAGED`
 
@@ -68,17 +71,21 @@ Login dan sesi lokal (`/auth/login`, `select-tenant`, `token`, `logout`, `switch
 | `PLATFORM_SESSION_CACHE_SECONDS` | `30` | Cache validasi sesi (batas atas jeda logout tanpa webhook) |
 | `PLATFORM_JWKS_CACHE_SECONDS` | `1800` | Cache JWKS |
 | `PLATFORM_HTTP_TIMEOUT_SECONDS` | `10` | Timeout panggilan ke platform |
+| `PLATFORM_IMPORT_INSTANCE` | — | Impor: nama tetap deployment, jangan diganti setelah impor pertama |
+| `PLATFORM_IMPORT_PLAN_MAP` | — | Impor: nama plan HR → code plan platform (`Pro=hr-pro[:cycle],...`) |
+| `PLATFORM_IMPORT_FREEZE` | `false` | Impor: bekukan perubahan identitas selama cutover (`409 PLATFORM_IMPORT_FREEZE`); hanya di mode mandiri |
 
-Scope client: `users:read users:write org:read org:write authz:check roles:write catalog:sync events:read entitlements:read usage:write`.
+Scope client: `users:read users:write org:read org:write authz:check roles:write catalog:sync events:read entitlements:read usage:write`, ditambah `org:import` selama migrasi.
 
-**HR-SYSTEM-BACKOFFICE:** `NUXT_PUBLIC_PLATFORM_ENABLED`, `NUXT_PUBLIC_PLATFORM_BASE_URL`, `NUXT_PUBLIC_PLATFORM_CONSOLE_URL`.
+**HR-SYSTEM-BACKOFFICE:** `NUXT_PUBLIC_PLATFORM_ENABLED`, `NUXT_PUBLIC_PLATFORM_BASE_URL`, `NUXT_PUBLIC_PLATFORM_CONSOLE_URL`, `NUXT_PUBLIC_SOLUTION_CODE`, `NUXT_PUBLIC_SSO_REDIRECT_URI` (kosong = `<origin>/auth/callback`).
 
 **Menjalankan platform-dev:** `make pdev-up`, `make pdev-migrate-up`, `make pdev-seed-all`, lalu `make pdev-platform-sync` (katalog permission, role, benefit). Semua target `pdev-*` memakai `--env-file .env.platform-dev`.
 
 ## Batasan
 
 - Platform admin tidak dapat masuk HR untuk company yang bukan tempatnya menjadi member (butuh impersonation).
-- Tenant dan akun HR lama belum dimigrasi; platform-dev dimulai dari data kosong.
+- Mode berlaku per deployment: semua tenant pindah ke platform bersamaan (impor per tenant, cutover sekali).
+- Impor tidak membawa invoice, harga khusus, jumlah kursi lokal, dan langganan `past_due`/`canceled`; plan platform dibuat manual di console.
 - Invoice dan pembayaran untuk tenant platform belum ada (menunggu billing platform).
 - Nama benefit tampil dalam bahasa Inggris.
 - Belum diuji di HTTPS, mobile, dan production.
@@ -87,6 +94,7 @@ Scope client: `users:read users:write org:read org:write authz:check roles:write
 
 | File | Isi |
 |---|---|
+| [`mode-dan-migrasi.md`](./mode-dan-migrasi.md) | Menjalankan mode mandiri dan mode platform, migrasi mandiri → platform, hal yang perlu diperhatikan |
 | [`plan.md`](./plan.md) | Rencana integrasi identitas, company, otorisasi (P0–P7) beserta hasil per fase |
 | [`hasil-uji.md`](./hasil-uji.md) | Hasil uji E2E integrasi (P7) |
 | [`plan-entitlement.md`](./plan-entitlement.md) | Rencana entitlement dari platform (E0–E6, E-K2) beserta hasil per fase |
